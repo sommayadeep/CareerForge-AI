@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "RoleYukti | Career clarity, with strategy",
   description: "A private career strategy workspace for your next role.",
-  icons: { icon: "/role-yukti.svg" },
+  icons: { icon: "/roleyukti-symbol.png" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

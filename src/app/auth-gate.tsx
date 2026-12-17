@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 
@@ -45,8 +46,14 @@ export function AuthGate({ configured }: { configured: boolean }) {
       <div className="auth-shell">
         <aside className="auth-story">
           <div className="auth-story-brand">
-            <div className="brand-mark">RY</div>
-            <div><strong>RoleYukti</strong><span>Career clarity, with strategy</span></div>
+            <Image
+              src="/roleyukti-logo.png"
+              alt="RoleYukti — Job-Tailored Resumes from Your GitHub"
+              width={1392}
+              height={240}
+              unoptimized
+              priority
+            />
           </div>
           <div className="auth-story-copy">
             <p className="eyebrow">CAREER STRATEGY, MADE PERSONAL</p>

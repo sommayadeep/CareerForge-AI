@@ -305,7 +305,18 @@ export default function Home() {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">RY</div><div><strong>RoleYukti</strong><span>Career strategy</span></div></div>
+        <div className="brand">
+          <Image
+            className="brand-logo"
+            src="/roleyukti-logo.png"
+            alt="RoleYukti — Job-Tailored Resumes from Your GitHub"
+            width={1392}
+            height={240}
+            unoptimized
+            priority
+          />
+          <Image className="brand-symbol" src="/roleyukti-symbol.png" alt="" width={128} height={128} unoptimized />
+        </div>
         <nav aria-label="Main navigation">{nav.map(([label, Icon]) => (
           <button
             key={label}
