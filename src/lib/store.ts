@@ -1,5 +1,4 @@
-import { promises as fs } from "fs";
-import path from "path";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type CareerProfile = {
   name: string;
@@ -105,38 +104,40 @@ const defaultData: Data = {
   resumeVersions: [],
 };
 
-const dataDir = path.join(process.cwd(), "data");
-const dataFile = path.join(dataDir, "careerforge.json");
-
-export async function readData(): Promise<Data> {
-  await fs.mkdir(dataDir, { recursive: true });
-  try {
-    const data = JSON.parse(await fs.readFile(dataFile, "utf8")) as Partial<Data>;
-    return {
-      ...defaultData,
-      ...data,
-      profile: {
-        ...defaultData.profile,
-        ...data.profile,
-        links: { ...defaultData.profile.links, ...data.profile?.links },
-        skills: data.profile?.skills ?? [],
-        experience: data.profile?.experience ?? [],
-        projects: data.profile?.projects ?? [],
-        certifications: data.profile?.certifications ?? [],
-      },
-      repositories: data.repositories ?? [],
-      jobs: data.jobs ?? [],
-      matches: data.matches ?? {},
-      applications: data.applications ?? [],
-      resumeVersions: data.resumeVersions ?? [],
-    };
-  } catch {
-    await writeData(defaultData);
-    return structuredClone(defaultData);
-  }
+function normalizeData(data: Partial<Data> | null | undefined): Data {
+  return {
+    ...defaultData,
+    ...data,
+    profile: {
+      ...defaultData.profile,
+      ...data?.profile,
+      links: { ...defaultData.profile.links, ...data?.profile?.links },
+      skills: data?.profile?.skills ?? [],
+      experience: data?.profile?.experience ?? [],
+      projects: data?.profile?.projects ?? [],
+      certifications: data?.profile?.certifications ?? [],
+    },
+    repositories: data?.repositories ?? [],
+    jobs: data?.jobs ?? [],
+    matches: data?.matches ?? {},
+    applications: data?.applications ?? [],
+    resumeVersions: data?.resumeVersions ?? [],
+  };
 }
 
-export async function writeData(data: Data) {
-  await fs.mkdir(dataDir, { recursive: true });
-  await fs.writeFile(dataFile, JSON.stringify(data, null, 2), "utf8");
+export async function readData(supabase: SupabaseClient, userId: string): Promise<Data> {
+  const { data: workspace, error } = await supabase
+    .from("career_workspaces")
+    .select("data")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load your workspace: ${error.message}`);
+  return normalizeData(workspace?.data as Partial<Data> | undefined);
+}
+
+export async function writeData(supabase: SupabaseClient, userId: string, data: Data) {
+  const { error } = await supabase
+    .from("career_workspaces")
+    .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+  if (error) throw new Error(`Could not save your workspace: ${error.message}`);
 }

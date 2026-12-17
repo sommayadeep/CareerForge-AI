@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound, Download,
   GitBranch, LayoutDashboard, Link2, Plus, Sparkles, UploadCloud, X
 } from "lucide-react";
+import { AuthGate } from "@/app/auth-gate";
+import { createClient as createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/browser";
 
 type Profile = {
   name: string; email: string; phone: string; location: string; headline: string; summary: string;
@@ -38,6 +40,11 @@ function normalizeProfile(profile: Partial<Profile>): Profile {
 }
 
 export default function Home() {
+  const [authStatus, setAuthStatus] = useState<"loading" | "signed-in" | "signed-out">(
+    isSupabaseConfigured() ? "loading" : "signed-out"
+  );
+  const [authEmail, setAuthEmail] = useState("");
+  const authenticatedUserId = useRef("");
   const [tab, setTab] = useState("Dashboard");
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -54,11 +61,17 @@ export default function Home() {
   const [preview, setPreview] = useState<{ resumeId: string; title: string; url: string } | null>(null);
   const [previewingResumeId, setPreviewingResumeId] = useState("");
 
-  async function refresh(signal?: AbortSignal) {
+  const refresh = useCallback(async (signal?: AbortSignal) => {
     const [profileRes, reposRes, jobsRes, appsRes, resumesRes] = await Promise.all([
       fetch("/api/profile", { signal }), fetch("/api/github", { signal }), fetch("/api/jobs", { signal }),
       fetch("/api/applications", { signal }), fetch("/api/resume", { signal }),
     ]);
+    const failedResponse = [profileRes, reposRes, jobsRes, appsRes, resumesRes].find((response) => !response.ok);
+    if (failedResponse) {
+      if (failedResponse.status === 401) throw new Error("Your session expired. Please sign in again.");
+      if (failedResponse.status === 503) throw new Error("Account services are not configured. Please contact the site administrator.");
+      throw new Error(`Could not load your private workspace (${failedResponse.status}).`);
+    }
     setProfile(normalizeProfile(await profileRes.json()));
     setRepos(await reposRes.json());
     const jobData = await jobsRes.json();
@@ -66,8 +79,38 @@ export default function Home() {
     setMatches(jobData.matches || {});
     setApplications(await appsRes.json());
     setResumes(await resumesRes.json());
-  }
-  useEffect(() => { refresh(); }, []);
+  }, []);
+  const clearWorkspace = useCallback(() => {
+    setProfile(emptyProfile);
+    setRepos([]);
+    setJobs([]);
+    setMatches({});
+    setApplications([]);
+    setResumes([]);
+    setSelectedJob("");
+    setGithubToken("");
+    setPreview(null);
+  }, []);
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUserId = session?.user.id ?? "";
+      const userChanged = authenticatedUserId.current !== nextUserId;
+      if (userChanged) clearWorkspace();
+      authenticatedUserId.current = nextUserId;
+      setAuthEmail(session?.user.email ?? "");
+      setAuthStatus(session ? "signed-in" : "signed-out");
+      if (session && (userChanged || event === "INITIAL_SESSION")) {
+        void refresh().catch((error: unknown) => {
+          setNotice(error instanceof Error ? error.message : "Could not load your private workspace.");
+        });
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [clearWorkspace, refresh]);
   useEffect(() => {
     if (!preview) return;
     function closeOnEscape(event: KeyboardEvent) {
@@ -81,7 +124,8 @@ export default function Home() {
   }, [preview]);
 
   async function saveProfile() {
-    await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
+    const response = await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
+    if (!response.ok) { setNotice("Could not save your profile. Please try again."); return; }
     setNotice("Career profile saved");
   }
 
@@ -125,6 +169,13 @@ export default function Home() {
     if (!res.ok) { setNotice(data.error); return; }
     setRepos(data);
     setNotice(`${data.length} repositories analysed`);
+  }
+
+  async function signOut() {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) setNotice(`Could not sign out: ${error.message}`);
   }
 
   async function addJob() {
@@ -239,22 +290,31 @@ export default function Home() {
     ["Dashboard", LayoutDashboard], ["Career Profile", CircleUserRound], ["GitHub Intelligence", GitBranch],
     ["Job Discovery", BriefcaseBusiness], ["Resume Studio", Sparkles], ["Applications", Link2],
   ] as const;
-  const selectedMatch = selectedJob ? matches[selectedJob] : undefined;
+  if (authStatus === "loading") {
+    return <main className="auth-page"><p className="auth-loading">Loading your private workspace...</p></main>;
+  }
+  if (authStatus === "signed-out") {
+    return <AuthGate configured={isSupabaseConfigured()} />;
+  }
 
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">CF</div><div><strong>CareerForge</strong><span>AI Career OS</span></div></div>
+        <div className="brand"><div className="brand-mark">CF</div><div><strong>CareerForge</strong><span>Career workspace</span></div></div>
         <nav>{nav.map(([label, Icon]) => (
           <button key={label} className={tab === label ? "nav-active" : ""} onClick={() => setTab(label)}><Icon size={18}/>{label}</button>
         ))}</nav>
-        <div className="local-status"><span className="status-dot"/><div><strong>Local-first mode</strong><span>No paid API required</span></div></div>
+        <div className="local-status"><span className="status-dot"/><div><strong>Private workspace</strong><span>Account-scoped data</span></div></div>
       </aside>
 
       <section className="content">
         <header className="topbar">
           <div><p className="eyebrow">CAREER WORKSPACE</p><h1>{tab}</h1></div>
-          {notice && <button className="notice" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
+          <div className="account-actions">
+            {notice && <button className="notice" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
+            <span className="account-email">{authEmail}</span>
+            <button className="secondary sign-out" onClick={signOut}>Sign out</button>
+          </div>
         </header>
 
         {tab === "Dashboard" && (
@@ -285,7 +345,7 @@ export default function Home() {
         {tab === "Career Profile" && (
           <div className="form-layout">
             <div className="panel profile-form">
-              <PanelTitle title="Verified career profile" action="Saved locally" />
+              <PanelTitle title="Verified career profile" action="Private to your account" />
               <div className="field-grid">
                 <Field label="Full name" value={profile.name} onChange={(v) => setProfile({ ...profile, name: v })}/>
                 <Field label="Professional headline" value={profile.headline} onChange={(v) => setProfile({ ...profile, headline: v })}/>

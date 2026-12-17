@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "CareerForge AI",
-  description: "Local-first personal career automation",
+  description: "Private job matching and resume studio",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

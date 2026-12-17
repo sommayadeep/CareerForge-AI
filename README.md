@@ -1,8 +1,8 @@
 # CareerForge
 
-**A local-first job matching and resume studio.**
+**A private, account-based job matching and resume studio.**
 
-CareerForge helps turn a job description, a verified career profile, and evidence from GitHub repositories into a focused, reviewable, one-page LaTeX resume. It also keeps job matches and application notes together in one workspace.
+CareerForge helps each person turn job descriptions, their career profile, and GitHub project evidence into focused, reviewable, one-page LaTeX resumes. Each account gets its own private workspace.
 
 > **Transparent by design:** the current app uses deterministic matching rules, not a generative AI model. Its match percentage is a heuristic—not a probability of getting an interview or offer.
 
@@ -32,10 +32,10 @@ Project selection is a separate ranking step. It gives more weight to mandatory 
 ## Technology
 
 - Next.js App Router, React, and TypeScript
+- Supabase Auth and Postgres with row-level security
 - GitHub REST API for repository metadata
 - PDF and DOCX text extraction
 - LaTeX resume generation and PDF preview
-- Local JSON file storage; no cloud database is required
 
 ## Run locally
 
@@ -43,6 +43,30 @@ Project selection is a separate ranking step. It gives more weight to mandatory 
 
 - Node.js 20.9 or later
 - npm
+- A Supabase project
+
+### Configure Supabase
+
+1. Create a Supabase project.
+2. In the Supabase SQL editor, run [`supabase/migrations/20261217000000_private_workspaces.sql`](./supabase/migrations/20261217000000_private_workspaces.sql).
+3. Copy `.env.example` to `.env.local` and set the project URL and publishable key from **Project Settings → API**.
+4. In **Authentication → URL Configuration**, set the local site URL to `http://localhost:3000`. Add `http://localhost:3000/**` and your deployed HTTPS domain plus `/**` to the redirect allow list.
+5. In **Authentication → Providers → Email**, keep email confirmation enabled for public sign-ups. Configure a production SMTP provider before inviting users; Supabase's default email sender is intended for testing and has strict delivery limits.
+
+The app uses the signed-in user's Supabase session for all API requests. The server verifies the session, and the database enforces ownership through row-level security. Do not add a Supabase service-role key to the app.
+
+## Deploy for multiple users
+
+The app is designed to run as a Node.js Next.js service with Supabase providing authentication and the database.
+
+1. Apply the migration above to the production Supabase project.
+2. Import this repository into Vercel and keep the project root set to `.`.
+3. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the Vercel project environment for Production.
+4. In Supabase **Authentication → URL Configuration**, set the production Site URL and allow `https://your-domain/**`. Keep `http://localhost:3000/**` for local development.
+5. Configure a custom SMTP sender for account confirmations and password resets.
+6. Deploy, create two test accounts, and verify each sees only its own profile, jobs, repositories, applications, and resumes before inviting users.
+
+Use the public publishable key only. Never put a Supabase service-role key in `NEXT_PUBLIC_*` variables, client code, or this repository. Configure Supabase backups and account recovery before launch.
 
 ### Install and start
 
@@ -59,19 +83,21 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run build
 ```
 
-No environment variables are required. GitHub scanning accepts a username and an optional token in the app.
+GitHub scanning accepts a username and an optional personal access token in the app. Tokens are sent to the server for the scan and are not saved to the workspace.
 
 ## Data and privacy
 
-The app stores its profile, repository metadata, jobs, and resume versions in `data/careerforge.json`. This file is created locally and excluded from Git. GitHub credentials are used for repository requests and are not written to that data file.
+Each account's profile, repositories, jobs, matches, applications, and resume versions are stored in that user's row in Supabase Postgres. Row-level security policies restrict reads and writes to `auth.uid()`. API routes independently require a verified signed-in user and never accept a user ID from the browser.
 
-CareerForge is currently designed for single-user local use. It does not provide account authentication, encrypted profile storage, or multi-user data isolation. Do not deploy it publicly with real personal data without adding those protections.
+User data is isolated, but this is not end-to-end encrypted storage: the hosted database operator can access stored data. Use a strong Supabase account password, keep provider credentials private, and configure backups and account deletion procedures before inviting users.
+
+Existing data from the previous local-only version is not uploaded automatically. It remains in the local, Git-ignored `data/` directory; import your resume and reconnect repositories after signing into the hosted app.
 
 ## Repository layout
 
 ```text
-src/app/       # User interface and API routes
-src/lib/       # Matching, project selection, parsing, and LaTeX generation
-public/        # Static assets
-data/          # Local runtime data (not committed)
+src/app/                 # User interface and protected API routes
+src/lib/                 # Matching, parsing, storage, and Supabase helpers
+supabase/migrations/     # Database schema and row-level security policies
+public/                  # Static assets
 ```

@@ -6,6 +6,7 @@ import { TexEngine, unpackTarGz } from "glyphtex-engine";
 import { selectResumeProjects } from "@/lib/project-selection";
 import { readData } from "@/lib/store";
 import { buildResumeLatex, type ResumeContent } from "@/lib/resume-latex";
+import { getAuthenticatedClient, privateJson, privateResponse } from "@/lib/supabase/server";
 
 const require = createRequire(path.join(process.cwd(), "package.json"));
 let enginePromise: Promise<TexEngine> | undefined;
@@ -70,14 +71,16 @@ async function renderPreview(pdf: Uint8Array) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const { resumeId, format } = await request.json();
   if (format !== "pdf" && format !== "tex" && format !== "preview") {
-    return NextResponse.json({ error: "Only PDF, preview, and LaTeX exports are supported" }, { status: 400 });
+    return privateJson({ error: "Only PDF, preview, and LaTeX exports are supported" }, { status: 400 });
   }
 
-  const data = await readData();
+  const data = await readData(auth.supabase, auth.userId);
   const resume = data.resumeVersions.find((item) => item.id === resumeId);
-  if (!resume) return NextResponse.json({ error: "Resume not found" }, { status: 404 });
+  if (!resume) return privateJson({ error: "Resume not found" }, { status: 404 });
   const storedContent = resume.content as ResumeContent;
   const job = data.jobs.find((item) => item.id === resume.jobId);
   const content: ResumeContent = {
@@ -91,12 +94,12 @@ export async function POST(request: NextRequest) {
     .replace(/^-|-$/g, "") || "careerforge-resume";
 
   if (format === "tex") {
-    return new NextResponse(source, {
+    return privateResponse(new NextResponse(source, {
       headers: {
         "Content-Type": "application/x-tex; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filename}.tex"`,
       },
-    });
+    }));
   }
 
   try {
@@ -104,7 +107,7 @@ export async function POST(request: NextRequest) {
     let output = compile(engine, source);
     if (!output.pdf) {
       console.error("LaTeX resume compilation failed", output.result.diagnostics);
-      return NextResponse.json({ error: "LaTeX could not compile this resume. Review the profile text and try again." }, { status: 422 });
+      return privateJson({ error: "LaTeX could not compile this resume. Review the profile text and try again." }, { status: 422 });
     }
 
     let pages = await getPageCount(output.pdf);
@@ -112,30 +115,30 @@ export async function POST(request: NextRequest) {
       output = compile(engine, buildResumeLatex(content, true));
       if (!output.pdf) {
         console.error("Compact LaTeX resume compilation failed", output.result.diagnostics);
-        return NextResponse.json({ error: "The resume content could not be fitted onto one page." }, { status: 422 });
+        return privateJson({ error: "The resume content could not be fitted onto one page." }, { status: 422 });
       }
       pages = await getPageCount(output.pdf);
     }
     if (pages !== 1) {
-      return NextResponse.json({ error: "This resume is too long for one page. Shorten the summary or project descriptions and retry." }, { status: 422 });
+      return privateJson({ error: "This resume is too long for one page. Shorten the summary or project descriptions and retry." }, { status: 422 });
     }
 
     if (format === "preview") {
       const image = await renderPreview(output.pdf);
-      return new NextResponse(Buffer.from(image), {
+      return privateResponse(new NextResponse(Buffer.from(image), {
         headers: { "Content-Type": "image/png" },
-      });
+      }));
     }
 
-    return new NextResponse(Buffer.from(output.pdf), {
+    return privateResponse(new NextResponse(Buffer.from(output.pdf), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="${filename}.pdf"`,
       },
-    });
+    }));
   } catch (error) {
     console.error("Resume PDF export failed", error);
     const message = error instanceof Error ? error.message : "Unknown LaTeX compiler error";
-    return NextResponse.json({ error: `LaTeX PDF export failed: ${message}` }, { status: 500 });
+    return privateJson({ error: `LaTeX PDF export failed: ${message}` }, { status: 500 });
   }
 }

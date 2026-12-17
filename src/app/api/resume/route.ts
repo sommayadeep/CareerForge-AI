@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { readData, writeData } from "@/lib/store";
 import { selectResumeProjects } from "@/lib/project-selection";
 import type { ResumeContent } from "@/lib/resume-latex";
+import { getAuthenticatedClient, privateJson } from "@/lib/supabase/server";
 
 function splitCertificationItems(items: string[]) {
   return items
@@ -18,12 +19,14 @@ function splitCertificationItems(items: string[]) {
 }
 
 export async function GET(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const jobId = request.nextUrl.searchParams.get("jobId");
-  const data = await readData();
+  const data = await readData(auth.supabase, auth.userId);
   const versions = jobId
     ? data.resumeVersions.filter((resume) => resume.jobId === jobId)
     : data.resumeVersions;
-  return NextResponse.json(versions.map((resume) => {
+  return privateJson(versions.map((resume) => {
     const job = data.jobs.find((item) => item.id === resume.jobId);
     const content = resume.content as ResumeContent;
     return {
@@ -37,11 +40,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const { jobId } = await request.json();
-  if (!jobId) return NextResponse.json({ error: "jobId is required" }, { status: 400 });
-  const data = await readData();
+  if (!jobId) return privateJson({ error: "jobId is required" }, { status: 400 });
+  const data = await readData(auth.supabase, auth.userId);
   const job = data.jobs.find((item) => item.id === jobId);
-  if (!job) return NextResponse.json({ error: "Job not found" }, { status: 404 });
+  if (!job) return privateJson({ error: "Job not found" }, { status: 404 });
   const match = data.matches[jobId];
   const projects = selectResumeProjects(data.repositories, job, 4, data.jobs);
 
@@ -67,6 +72,6 @@ export async function POST(request: NextRequest) {
     createdAt: new Date().toISOString(),
   };
   data.resumeVersions.unshift(resume);
-  await writeData(data);
-  return NextResponse.json(resume);
+  await writeData(auth.supabase, auth.userId, data);
+  return privateJson(resume);
 }

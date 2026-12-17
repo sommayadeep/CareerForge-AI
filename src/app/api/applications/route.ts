@@ -1,15 +1,23 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { readData, writeData } from "@/lib/store";
+import { getAuthenticatedClient, privateJson } from "@/lib/supabase/server";
 
 export async function GET() {
-  const data = await readData();
-  return NextResponse.json(data.applications);
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
+  const data = await readData(auth.supabase, auth.userId);
+  return privateJson(data.applications);
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const body = await request.json();
-  const data = await readData();
-  if (!body.jobId) return NextResponse.json({ error: "jobId is required" }, { status: 400 });
+  const data = await readData(auth.supabase, auth.userId);
+  if (!body.jobId) return privateJson({ error: "jobId is required" }, { status: 400 });
+  if (!data.jobs.some((job) => job.id === body.jobId)) {
+    return privateJson({ error: "Job not found" }, { status: 404 });
+  }
   const existing = data.applications.find((application) => application.jobId === body.jobId);
   if (existing) {
     Object.assign(existing, body);
@@ -25,6 +33,6 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     });
   }
-  await writeData(data);
-  return NextResponse.json(data.applications);
+  await writeData(auth.supabase, auth.userId, data);
+  return privateJson(data.applications);
 }

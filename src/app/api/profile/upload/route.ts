@@ -1,20 +1,23 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { readData, writeData } from "@/lib/store";
 import path from "path";
 import { parseResumeText } from "@/lib/resume-parser";
+import { getAuthenticatedClient, privateJson } from "@/lib/supabase/server";
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const form = await request.formData();
   const file = form.get("file");
-  if (!(file instanceof File)) return NextResponse.json({ error: "Resume file is required" }, { status: 400 });
+  if (!(file instanceof File)) return privateJson({ error: "Resume file is required" }, { status: 400 });
   const bytes = await file.arrayBuffer();
   let text = "";
   if (file.type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document" || file.name.endsWith(".docx")) {
     try {
       const mammoth = await import("mammoth");
       text = (await mammoth.extractRawText({ buffer: Buffer.from(bytes) })).value;
-    } catch (error) {
-      return NextResponse.json({ error: "Could not read the DOCX resume" }, { status: 422 });
+    } catch {
+      return privateJson({ error: "Could not read the DOCX resume" }, { status: 422 });
     }
   } else if (file.type === "application/pdf" || file.name.endsWith(".pdf")) {
     try {
@@ -25,18 +28,18 @@ export async function POST(request: NextRequest) {
       const parser = new pdfModule.PDFParse({ data: Buffer.from(bytes) });
       text = (await parser.getText()).text;
       await parser.destroy();
-    } catch (error) {
-      return NextResponse.json({ error: "Could not read the PDF resume" }, { status: 422 });
+    } catch {
+      return privateJson({ error: "Could not read the PDF resume" }, { status: 422 });
     }
   } else {
-    return NextResponse.json({ error: "Only PDF and DOCX files are supported" }, { status: 400 });
+    return privateJson({ error: "Only PDF and DOCX files are supported" }, { status: 400 });
   }
 
   if (!text.trim()) {
-    return NextResponse.json({ error: "No selectable text was found. This may be a scanned PDF; try a text-based PDF or DOCX." }, { status: 422 });
+    return privateJson({ error: "No selectable text was found. This may be a scanned PDF; try a text-based PDF or DOCX." }, { status: 422 });
   }
   const extracted = parseResumeText(text);
-  const data = await readData();
+  const data = await readData(auth.supabase, auth.userId);
   const current = data.profile;
   data.profile = {
     ...current,
@@ -49,8 +52,8 @@ export async function POST(request: NextRequest) {
     certifications: Array.from(new Set([...current.certifications, ...(extracted.certifications ?? [])])),
     links: { ...current.links, ...extracted.links },
   };
-  await writeData(data);
-  return NextResponse.json({
+  await writeData(auth.supabase, auth.userId, data);
+  return privateJson({
     profile: data.profile,
     extracted: {
       fields: Object.keys(extracted),

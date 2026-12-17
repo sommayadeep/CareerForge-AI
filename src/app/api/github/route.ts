@@ -1,15 +1,20 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { readData, writeData } from "@/lib/store";
+import { getAuthenticatedClient, privateJson } from "@/lib/supabase/server";
 
 export async function GET() {
-  const data = await readData();
-  return NextResponse.json(data.repositories);
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
+  const data = await readData(auth.supabase, auth.userId);
+  return privateJson(data.repositories);
 }
 
 export async function POST(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
   const { username, token } = await request.json();
   if (!username?.trim()) {
-    return NextResponse.json({ error: "GitHub username is required" }, { status: 400 });
+    return privateJson({ error: "GitHub username is required" }, { status: 400 });
   }
 
   const headers: HeadersInit = { Accept: "application/vnd.github+json" };
@@ -20,7 +25,7 @@ export async function POST(request: NextRequest) {
     { headers, cache: "no-store" }
   );
   if (!response.ok) {
-    return NextResponse.json({ error: "Could not access this GitHub account" }, { status: 502 });
+    return privateJson({ error: "Could not access this GitHub account" }, { status: 502 });
   }
 
   const repos = await response.json();
@@ -47,9 +52,9 @@ export async function POST(request: NextRequest) {
     })
   );
 
-  const data = await readData();
+  const data = await readData(auth.supabase, auth.userId);
   data.repositories = repositories;
   data.profile.links.github = `https://github.com/${username}`;
-  await writeData(data);
-  return NextResponse.json(repositories);
+  await writeData(auth.supabase, auth.userId, data);
+  return privateJson(repositories);
 }
