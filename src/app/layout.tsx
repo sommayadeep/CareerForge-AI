@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CareerForge AI",
-  description: "Private job matching and resume studio",
+  title: "RoleYukti | Career clarity, with strategy",
+  description: "A private career strategy workspace for your next role.",
+  icons: { icon: "/role-yukti.svg" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

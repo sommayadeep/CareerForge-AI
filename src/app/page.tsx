@@ -239,7 +239,7 @@ export default function Home() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `careerforge-resume.${format}`;
+    anchor.download = `roleyukti-resume.${format}`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -300,7 +300,7 @@ export default function Home() {
   return (
     <main className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">CF</div><div><strong>CareerForge</strong><span>Career workspace</span></div></div>
+        <div className="brand"><div className="brand-mark">RY</div><div><strong>RoleYukti</strong><span>Career strategy</span></div></div>
         <nav>{nav.map(([label, Icon]) => (
           <button key={label} className={tab === label ? "nav-active" : ""} onClick={() => setTab(label)}><Icon size={18}/>{label}</button>
         ))}</nav>
@@ -309,7 +309,7 @@ export default function Home() {
 
       <section className="content">
         <header className="topbar">
-          <div><p className="eyebrow">CAREER WORKSPACE</p><h1>{tab}</h1></div>
+          <div><p className="eyebrow">ROLEYUKTI · CAREER STRATEGY</p><h1>{tab}</h1></div>
           <div className="account-actions">
             {notice && <button className="notice" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
             <span className="account-email">{authEmail}</span>
@@ -320,7 +320,7 @@ export default function Home() {
         {tab === "Dashboard" && (
           <div className="page-stack">
             <div className="hero-card">
-              <div><p className="eyebrow">GOOD MORNING</p><h2>{profile.name || "Your career workspace"}<span>is ready</span></h2><p>Turn your verified experience into focused applications.</p></div>
+              <div><p className="eyebrow">YOUR NEXT MOVE</p><h2>{profile.name ? `Welcome back, ${profile.name}.` : "Make your next move."}</h2><p>Turn verified experience into a clear strategy for your next role.</p></div>
               <div className="hero-actions"><button className="primary" onClick={() => setTab("Career Profile")}><Plus size={17}/> Complete profile</button><button className="secondary" onClick={() => setTab("Job Discovery")}>Add an opportunity</button></div>
             </div>
             <div className="metric-grid">

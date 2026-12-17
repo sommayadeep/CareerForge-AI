@@ -29,15 +29,15 @@ async function getEngine() {
 
 function compile(engine: TexEngine, tex: string) {
   engine.clearOutputs();
-  engine.addFile("careerforge-resume.tex", tex);
+  engine.addFile("roleyukti-resume.tex", tex);
   const result = engine.compile({
-    entry: "careerforge-resume.tex",
+    entry: "roleyukti-resume.tex",
     paper: "a4",
     haltOnError: true,
     shellEscape: false,
     deterministic: true,
   });
-  const pdf = result.status === "failed" ? undefined : engine.pdf("careerforge-resume");
+  const pdf = result.status === "failed" ? undefined : engine.pdf("roleyukti-resume");
   return { result, pdf };
 }
 
@@ -88,10 +88,10 @@ export async function POST(request: NextRequest) {
     projects: job ? selectResumeProjects(data.repositories, job, 4, data.jobs) : [],
   };
   const source = buildResumeLatex(content);
-  const filename = (content.profile.name || "careerforge-resume")
+  const filename = (content.profile.name || "roleyukti-resume")
     .normalize("NFKD")
     .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/^-|-$/g, "") || "careerforge-resume";
+    .replace(/^-|-$/g, "") || "roleyukti-resume";
 
   if (format === "tex") {
     return privateResponse(new NextResponse(source, {

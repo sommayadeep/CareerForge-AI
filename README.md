@@ -1,8 +1,8 @@
-# CareerForge
+# RoleYukti
 
-**A private, account-based job matching and resume studio.**
+**Career clarity, with strategy.**
 
-CareerForge helps each person turn job descriptions, their career profile, and GitHub project evidence into focused, reviewable, one-page LaTeX resumes. Each account gets its own private workspace.
+RoleYukti helps each person turn job descriptions, career experience, and GitHub project evidence into focused, reviewable, one-page resumes. Each account gets its own private workspace.
 
 > **Transparent by design:** the current app uses deterministic matching rules, not a generative AI model. Its match percentage is a heuristic—not a probability of getting an interview or offer.
 
@@ -65,6 +65,8 @@ The app is designed to run as a Node.js Next.js service with Supabase providing 
 4. In Supabase **Authentication → URL Configuration**, set the production Site URL and allow `https://your-domain/**`. Keep `http://localhost:3000/**` for local development.
 5. Configure a custom SMTP sender for account confirmations and password resets.
 6. Deploy, create two test accounts, and verify each sees only its own profile, jobs, repositories, applications, and resumes before inviting users.
+
+Resume upload and export need the PDF.js worker at runtime; export also needs the GlyphTeX WebAssembly engine and TeX bundle. [`next.config.ts`](./next.config.ts) explicitly includes these assets in the Vercel function traces.
 
 Use the public publishable key only. Never put a Supabase service-role key in `NEXT_PUBLIC_*` variables, client code, or this repository. Configure Supabase backups and account recovery before launch.
 
