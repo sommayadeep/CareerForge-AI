@@ -47,7 +47,6 @@ Project selection is a separate ranking step. It gives more weight to mandatory 
 ### Install and start
 
 ```bash
-cd careerforge-ai
 npm ci
 npm run dev
 ```
@@ -64,16 +63,15 @@ No environment variables are required. GitHub scanning accepts a username and an
 
 ## Data and privacy
 
-The app stores its profile, repository metadata, jobs, and resume versions in `careerforge-ai/data/careerforge.json`. This file is created locally and excluded from Git. GitHub credentials are used for repository requests and are not written to that data file.
+The app stores its profile, repository metadata, jobs, and resume versions in `data/careerforge.json`. This file is created locally and excluded from Git. GitHub credentials are used for repository requests and are not written to that data file.
 
 CareerForge is currently designed for single-user local use. It does not provide account authentication, encrypted profile storage, or multi-user data isolation. Do not deploy it publicly with real personal data without adding those protections.
 
 ## Repository layout
 
 ```text
-careerforge-ai/
-├── src/app/       # User interface and API routes
-├── src/lib/       # Matching, project selection, parsing, and LaTeX generation
-├── public/        # Static assets
-└── data/          # Local runtime data (not committed)
+src/app/       # User interface and API routes
+src/lib/       # Matching, project selection, parsing, and LaTeX generation
+public/        # Static assets
+data/          # Local runtime data (not committed)
 ```
