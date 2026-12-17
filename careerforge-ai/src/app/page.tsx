@@ -1,0 +1,410 @@
+"use client";
+
+import Image from "next/image";
+import { Fragment, useEffect, useState } from "react";
+import {
+  BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound, Download,
+  GitBranch, LayoutDashboard, Link2, Plus, Sparkles, UploadCloud, X
+} from "lucide-react";
+
+type Profile = {
+  name: string; email: string; phone: string; location: string; headline: string; summary: string;
+  education: string; cgpa: string; graduationYear: string; skills: string[];
+  experience: string[]; projects: string[]; certifications: string[];
+  links: { github: string; linkedin: string; portfolio: string };
+};
+type Job = { id: string; title: string; company: string; location: string; workType: string; description: string; requirements: string[]; mandatory: string[]; preferred: string[]; applyUrl: string };
+type Match = { jobId: string; score: number; matched: string[]; missing: string[]; relevantProjects: string[]; eligibilityFlags: string[]; categoryScores: { label: string; score: number }[] };
+type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[] };
+type Application = { id: string; jobId: string; status: string; notes: string; resumeVersion: string | null };
+type Resume = { id: string; jobId: string; content: { title: string; summary: string; skills: string[]; missingRequirements: string[]; projects: { name: string; description: string; url: string }[] }; createdAt: string };
+
+const emptyProfile: Profile = {
+  name: "", email: "", phone: "", location: "", headline: "", summary: "", education: "",
+  cgpa: "", graduationYear: "", skills: [], experience: [], projects: [], certifications: [],
+  links: { github: "", linkedin: "", portfolio: "" },
+};
+
+function normalizeProfile(profile: Partial<Profile>): Profile {
+  return {
+    ...emptyProfile,
+    ...profile,
+    skills: profile.skills ?? [],
+    experience: profile.experience ?? [],
+    projects: profile.projects ?? [],
+    certifications: profile.certifications ?? [],
+    links: { ...emptyProfile.links, ...profile.links },
+  };
+}
+
+export default function Home() {
+  const [tab, setTab] = useState("Dashboard");
+  const [profile, setProfile] = useState<Profile>(emptyProfile);
+  const [repos, setRepos] = useState<Repo[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [matches, setMatches] = useState<Record<string, Match>>({});
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [resumes, setResumes] = useState<Resume[]>([]);
+  const [jobForm, setJobForm] = useState({ title: "", company: "", location: "", workType: "Not specified", applyUrl: "", description: "" });
+  const [selectedJob, setSelectedJob] = useState("");
+  const [githubUser, setGithubUser] = useState("");
+  const [githubToken, setGithubToken] = useState("");
+  const [notice, setNotice] = useState("");
+  const [isAnalyzingJob, setIsAnalyzingJob] = useState(false);
+  const [preview, setPreview] = useState<{ resumeId: string; title: string; url: string } | null>(null);
+  const [previewingResumeId, setPreviewingResumeId] = useState("");
+
+  async function refresh(signal?: AbortSignal) {
+    const [profileRes, reposRes, jobsRes, appsRes, resumesRes] = await Promise.all([
+      fetch("/api/profile", { signal }), fetch("/api/github", { signal }), fetch("/api/jobs", { signal }),
+      fetch("/api/applications", { signal }), fetch("/api/resume", { signal }),
+    ]);
+    setProfile(normalizeProfile(await profileRes.json()));
+    setRepos(await reposRes.json());
+    const jobData = await jobsRes.json();
+    setJobs(jobData.jobs || []);
+    setMatches(jobData.matches || {});
+    setApplications(await appsRes.json());
+    setResumes(await resumesRes.json());
+  }
+  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    if (!preview) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setPreview(null);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      URL.revokeObjectURL(preview.url);
+    };
+  }, [preview]);
+
+  async function saveProfile() {
+    await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
+    setNotice("Career profile saved");
+  }
+
+  async function uploadResume(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const res = await fetch("/api/profile/upload", { method: "POST", body: form });
+      const text = await res.text();
+      let data: {
+        error?: string;
+        profile?: Profile;
+        extracted?: { skills: number; experience: number; projects: number; certifications: number };
+      } = {};
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          setNotice("Resume upload returned an invalid server response");
+          return;
+        }
+      }
+      if (!res.ok) { setNotice(data.error || "Resume upload failed"); return; }
+      if (data.profile) setProfile(normalizeProfile(data.profile));
+      const imported = data.extracted;
+      setNotice(imported
+        ? `Imported ${imported.skills} skills, ${imported.experience} experience entries, ${imported.projects} projects, ${imported.certifications} certifications. Review your profile.`
+        : "Resume parsed. Review extracted profile details.");
+    } catch {
+      setNotice("Resume upload failed. Check that the server is running.");
+    }
+  }
+
+  async function scanGithub() {
+    setNotice("Scanning repositories...");
+    const res = await fetch("/api/github", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: githubUser, token: githubToken }),
+    });
+    const data = await res.json();
+    if (!res.ok) { setNotice(data.error); return; }
+    setRepos(data);
+    setNotice(`${data.length} repositories analysed`);
+  }
+
+  async function addJob() {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    setIsAnalyzingJob(true);
+    setNotice("Analysing job description locally...");
+    try {
+      const res = await fetch("/api/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(jobForm),
+        signal: controller.signal,
+      });
+      const responseText = await res.text();
+      let data: { error?: string; job?: Job; match?: Match };
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error("The server returned an invalid response while analysing the job.");
+      }
+      if (!res.ok) throw new Error(data.error || "Job analysis failed.");
+      if (!data.job?.id || !data.match) throw new Error("The server did not return the analysed job details.");
+      await refresh(controller.signal);
+      setSelectedJob(data.job.id);
+      setTab("Jobs");
+      setNotice("Job details analysed and match calculated.");
+    } catch (error) {
+      setNotice(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "Job analysis timed out after 15 seconds. Please retry."
+          : error instanceof Error
+            ? error.message
+            : "Job analysis failed. Please retry."
+      );
+    } finally {
+      clearTimeout(timeout);
+      setIsAnalyzingJob(false);
+    }
+  }
+
+  async function generateResume() {
+    if (!selectedJob) return;
+    setNotice("Generating evidence-backed resume...");
+    const res = await fetch("/api/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: selectedJob }) });
+    if (!res.ok) { setNotice("Could not generate resume"); return; }
+    const resume = await res.json();
+    setResumes((current) => [resume, ...current]);
+    setTab("Resume Studio");
+    setNotice("Resume generated — review before export");
+  }
+
+  async function exportResume(resumeId: string, format: "pdf" | "tex") {
+    const res = await fetch("/api/resume/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resumeId, format }) });
+    if (!res.ok) {
+      const error = await res.json().catch(() => null);
+      setNotice(error?.error ?? `Export failed (${res.status})`);
+      return;
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `careerforge-resume.${format}`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function previewResume(resume: Resume) {
+    setPreviewingResumeId(resume.id);
+    setNotice("Preparing your resume preview...");
+    try {
+      const res = await fetch("/api/resume/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resumeId: resume.id, format: "preview" }),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => null);
+        throw new Error(error?.error ?? `Preview failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      if (blob.type !== "image/png") throw new Error("The resume preview image could not be generated.");
+      setPreview({ resumeId: resume.id, title: resume.content.title, url: URL.createObjectURL(blob) });
+      setNotice("Review your resume below. Download it when you are ready.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not prepare resume preview.");
+    } finally {
+      setPreviewingResumeId("");
+    }
+  }
+
+  function downloadPreviewPdf() {
+    if (!preview) return;
+    void exportResume(preview.resumeId, "pdf");
+  }
+
+  async function saveApplication(jobId: string) {
+    await fetch("/api/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, status: "Saved" }) });
+    await refresh();
+    setNotice("Application saved");
+  }
+
+  async function updateApplication(application: Application, status: string) {
+    await fetch("/api/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...application, status }) });
+    await refresh();
+  }
+
+  const nav = [
+    ["Dashboard", LayoutDashboard], ["Career Profile", CircleUserRound], ["GitHub Intelligence", GitBranch],
+    ["Job Discovery", BriefcaseBusiness], ["Resume Studio", Sparkles], ["Applications", Link2],
+  ] as const;
+  const selectedMatch = selectedJob ? matches[selectedJob] : undefined;
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-mark">CF</div><div><strong>CareerForge</strong><span>AI Career OS</span></div></div>
+        <nav>{nav.map(([label, Icon]) => (
+          <button key={label} className={tab === label ? "nav-active" : ""} onClick={() => setTab(label)}><Icon size={18}/>{label}</button>
+        ))}</nav>
+        <div className="local-status"><span className="status-dot"/><div><strong>Local-first mode</strong><span>No paid API required</span></div></div>
+      </aside>
+
+      <section className="content">
+        <header className="topbar">
+          <div><p className="eyebrow">CAREER WORKSPACE</p><h1>{tab}</h1></div>
+          {notice && <button className="notice" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
+        </header>
+
+        {tab === "Dashboard" && (
+          <div className="page-stack">
+            <div className="hero-card">
+              <div><p className="eyebrow">GOOD MORNING</p><h2>{profile.name || "Your career workspace"}<span>is ready</span></h2><p>Turn your verified experience into focused applications.</p></div>
+              <div className="hero-actions"><button className="primary" onClick={() => setTab("Career Profile")}><Plus size={17}/> Complete profile</button><button className="secondary" onClick={() => setTab("Job Discovery")}>Add an opportunity</button></div>
+            </div>
+            <div className="metric-grid">
+              <Metric label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score >= 70).length} strong matches`} />
+              <Metric label="Repositories" value={repos.length} detail="Evidence sources" />
+              <Metric label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
+              <Metric label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
+            </div>
+            <div className="two-column">
+              <div className="panel"><PanelTitle title="Priority opportunities" action="View all" onAction={() => setTab("Job Discovery")}/>
+                {jobs.slice(0, 4).map((job) => <JobRow key={job.id} job={job} match={matches[job.id]} onOpen={() => { setSelectedJob(job.id); setTab("Jobs"); }} />)}
+                {!jobs.length && <EmptyState text="Paste a job description to calculate your first match." />}
+              </div>
+              <div className="panel"><PanelTitle title="Career evidence" action="Manage" onAction={() => setTab("GitHub Intelligence")}/>
+                {repos.slice(0, 5).map((repo) => <div className="repo-row" key={repo.id}><div className="repo-icon"><GitBranch size={16}/></div><div><strong>{repo.name}</strong><span>{repo.language || "Mixed"} · {repo.stars} stars</span></div><ChevronRight size={16}/></div>)}
+                {!repos.length && <EmptyState text="Connect GitHub to build evidence-backed project entries." />}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "Career Profile" && (
+          <div className="form-layout">
+            <div className="panel profile-form">
+              <PanelTitle title="Verified career profile" action="Saved locally" />
+              <div className="field-grid">
+                <Field label="Full name" value={profile.name} onChange={(v) => setProfile({ ...profile, name: v })}/>
+                <Field label="Professional headline" value={profile.headline} onChange={(v) => setProfile({ ...profile, headline: v })}/>
+                <Field label="Email" value={profile.email} onChange={(v) => setProfile({ ...profile, email: v })}/>
+                <Field label="Phone" value={profile.phone} onChange={(v) => setProfile({ ...profile, phone: v })}/>
+                <Field label="Location" value={profile.location} onChange={(v) => setProfile({ ...profile, location: v })}/>
+                <Field label="Education" value={profile.education} onChange={(v) => setProfile({ ...profile, education: v })}/>
+                <Field label="CGPA" value={profile.cgpa} onChange={(v) => setProfile({ ...profile, cgpa: v })}/>
+                <Field label="Graduation year" value={profile.graduationYear} onChange={(v) => setProfile({ ...profile, graduationYear: v })}/>
+              </div>
+              <label className="field wide">Professional summary<textarea value={profile.summary} onChange={(e) => setProfile({ ...profile, summary: e.target.value })}/></label>
+              <label className="field wide">Skills (comma separated)<input value={profile.skills.join(", ")} onChange={(e) => setProfile({ ...profile, skills: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) })}/></label>
+              <label className="field wide">Experience (one item per line)<textarea value={profile.experience.join("\n")} onChange={(e) => setProfile({ ...profile, experience: e.target.value.split("\n").filter(Boolean) })}/></label>
+              <label className="field wide">Projects (one item per line)<textarea value={profile.projects.join("\n")} onChange={(e) => setProfile({ ...profile, projects: e.target.value.split("\n").filter(Boolean) })}/></label>
+              <label className="field wide">Certifications and achievements (one item per line)<textarea value={profile.certifications.join("\n")} onChange={(e) => setProfile({ ...profile, certifications: e.target.value.split("\n").filter(Boolean) })}/></label>
+              <div className="field-grid">
+                <Field label="GitHub URL" value={profile.links.github} onChange={(v) => setProfile({ ...profile, links: { ...profile.links, github: v } })}/>
+                <Field label="LinkedIn URL" value={profile.links.linkedin} onChange={(v) => setProfile({ ...profile, links: { ...profile.links, linkedin: v } })}/>
+                <Field label="Portfolio URL" value={profile.links.portfolio} onChange={(v) => setProfile({ ...profile, links: { ...profile.links, portfolio: v } })}/>
+              </div>
+              <div className="form-actions"><button className="primary" onClick={saveProfile}>Save profile</button></div>
+            </div>
+            <div className="panel upload-panel">
+              <div className="upload-icon"><UploadCloud size={24}/></div><h3>Import master resume</h3><p>PDF or DOCX</p>
+              <label className="secondary upload-button">Choose file<input type="file" accept=".pdf,.docx" onChange={(e) => e.target.files?.[0] && uploadResume(e.target.files[0])}/></label>
+              <small>Documents are parsed locally.</small>
+            </div>
+          </div>
+        )}
+
+        {tab === "GitHub Intelligence" && (
+          <div className="page-stack">
+            <div className="panel"><PanelTitle title="Connect GitHub"/><div className="github-form">
+              <Field label="Username" value={githubUser} onChange={setGithubUser}/>
+              <Field label="Personal access token (optional)" value={githubToken} onChange={setGithubToken} secret/>
+              <button className="primary" onClick={scanGithub}><GitBranch size={17}/> Scan repositories</button>
+            </div></div>
+            <div className="repo-grid">{repos.map((repo) => <div className="repo-card" key={repo.id}>
+              <div className="repo-card-head"><div className="repo-icon"><GitBranch size={17}/></div><a href={repo.url} target="_blank">{repo.name}</a></div>
+              <p>{repo.description || "No repository description"}</p>
+              <div className="chip-row">{(repo.languages.length ? repo.languages : [repo.language].filter(Boolean) as string[]).slice(0, 5).map((language) => <span key={language}>{language}</span>)}</div>
+            </div>)}</div>
+            {!repos.length && <div className="panel"><EmptyState text="Enter a GitHub username to scan public repositories." /></div>}
+          </div>
+        )}
+
+        {tab === "Job Discovery" && (
+          <div className="form-layout">
+            <div className="panel profile-form"><PanelTitle title="Add job opportunity"/>
+              <div className="field-grid">
+                <Field label="Job title" value={jobForm.title} onChange={(v) => setJobForm({ ...jobForm, title: v })}/>
+                <Field label="Company" value={jobForm.company} onChange={(v) => setJobForm({ ...jobForm, company: v })}/>
+                <Field label="Location" value={jobForm.location} onChange={(v) => setJobForm({ ...jobForm, location: v })}/>
+                <Field label="Work type" value={jobForm.workType} onChange={(v) => setJobForm({ ...jobForm, workType: v })}/>
+              </div>
+              <label className="field wide">Job description<textarea className="large" value={jobForm.description} onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}/></label>
+              <label className="field wide">Application URL<input value={jobForm.applyUrl} onChange={(e) => setJobForm({ ...jobForm, applyUrl: e.target.value })}/><small className="field-hint">Analysis uses the description pasted above; this URL is saved for reference and isn’t fetched automatically.</small></label>
+              <div className="form-actions"><button className="primary" onClick={addJob} disabled={isAnalyzingJob}><Sparkles size={17}/> {isAnalyzingJob ? "Analysing…" : "Analyse and match"}</button></div>
+            </div>
+            <div className="panel"><PanelTitle title="Opportunity matches"/>{jobs.slice(0, 8).map((job) => <JobRow key={job.id} job={job} match={matches[job.id]} onOpen={() => setSelectedJob(job.id)} />)}{!jobs.length && <EmptyState text="No opportunities yet."/>}</div>
+          </div>
+        )}
+
+        {(tab === "Jobs") && (
+          <div className="job-detail">
+            {jobs.filter((job) => job.id === selectedJob).map((job) => {
+              const match = matches[job.id];
+              return <Fragment key={job.id}><div className="panel"><p className="eyebrow">SELECTED OPPORTUNITY</p><h2>{job.title}</h2><h3>{job.company} · {job.location}</h3><div className="chip-row">{job.requirements.map((skill) => <span key={skill}>{skill}</span>)}</div><div className="form-actions"><button className="primary" onClick={generateResume}><Sparkles size={17}/> Generate tailored resume</button>{job.applyUrl && <a className="secondary" href={job.applyUrl} target="_blank">Open application</a>}<button className="secondary" onClick={() => saveApplication(job.id)}>Save application</button></div></div>
+              {match && <div className="match-layout"><div className="score-card"><div className="score-ring" style={{ "--score": `${match.score * 3.6}deg` } as React.CSSProperties}><strong>{match.score}%</strong><span>match</span></div><p>Explainable estimate — not a hiring prediction.</p></div><div className="panel"><PanelTitle title="Why you match"/><div className="match-columns"><div><h4>Matched</h4>{match.matched.map((item) => <div className="fact good" key={item}><CheckCircle2 size={15}/>{item}</div>)}</div><div><h4>Missing or unverified</h4>{match.missing.map((item) => <div className="fact warn" key={item}>{item}</div>)}</div></div>{match.eligibilityFlags.map((flag) => <div className="eligibility" key={flag}>{flag}</div>)}</div></div>}</Fragment>;
+            })}
+          </div>
+        )}
+
+        {tab === "Resume Studio" && (
+          <div className="page-stack">
+            <div className="panel"><PanelTitle title="Generate a job-specific resume"/>
+              <div className="resume-controls"><select value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}><option value="">Select an opportunity</option>{jobs.map((job) => <option value={job.id} key={job.id}>{job.title} — {job.company}</option>)}</select><button className="primary" onClick={generateResume} disabled={!selectedJob}><Sparkles size={17}/> Generate</button></div>
+            </div>
+            {resumes.map((resume) => <div className="resume-card panel" key={resume.id}><div><p className="eyebrow">LATEX RESUME VERSION</p><h2>{resume.content.title}</h2><p>{resume.content.summary}</p><div className="chip-row">{resume.content.skills.slice(0, 12).map((skill) => <span key={skill}>{skill}</span>)}</div><small className="missing-copy">{resume.content.projects.length ? `${resume.content.projects.length} job-relevant GitHub projects: ${resume.content.projects.map((project) => project.name).join(" · ")}` : "No job-relevant GitHub projects found in connected repositories."}</small>{resume.content.missingRequirements.length > 0 && <small className="missing-copy">{resume.content.missingRequirements.length} missing or unverified requirements</small>}</div><div className="export-actions"><button className="primary" onClick={() => previewResume(resume)} disabled={Boolean(previewingResumeId)}><Download size={16}/>{previewingResumeId === resume.id ? "Preparing..." : "Review & Download"}</button></div></div>)}
+            {!resumes.length && <div className="panel"><EmptyState text="Generate your first job-specific resume." /></div>}
+          </div>
+        )}
+
+        {tab === "Applications" && (
+          <div className="page-stack">
+            <div className="metric-grid"><Metric label="Total" value={applications.length}/><Metric label="Applied" value={applications.filter((a) => ["Applied","Assessment","Interview","Offer"].includes(a.status)).length}/><Metric label="Interviews" value={applications.filter((a) => a.status === "Interview").length}/><Metric label="Offers" value={applications.filter((a) => a.status === "Offer").length}/></div>
+            <div className="panel"><PanelTitle title="Application tracker"/>{applications.map((application) => { const job = jobs.find((item) => item.id === application.jobId); return <div className="application-row" key={application.id}><div><strong>{job?.title || "Unknown role"}</strong><span>{job?.company || "Unknown company"}</span></div><select value={application.status} onChange={(e) => updateApplication(application, e.target.value)}>{["Discovered","Saved","Analysed","Resume generated","Awaiting approval","Applied","Assessment","Interview","Rejected","Offer"].map((status) => <option key={status}>{status}</option>)}</select></div>; })}{!applications.length && <EmptyState text="Save an opportunity to begin tracking it."/>}</div>
+          </div>
+        )}
+      </section>
+      {preview && <div className="resume-preview-overlay" onMouseDown={(event) => {
+        if (event.target === event.currentTarget) setPreview(null);
+      }}>
+        <section className="resume-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="resume-preview-title">
+          <header className="resume-preview-header">
+            <div><p className="eyebrow">RESUME PREVIEW</p><h2 id="resume-preview-title">{preview.title}</h2><p>Review the one-page resume before downloading.</p></div>
+            <button className="resume-preview-close" aria-label="Close resume preview" onClick={() => setPreview(null)}><X size={20}/></button>
+          </header>
+          <div className="resume-preview-image-wrap"><Image className="resume-preview-image" src={preview.url} alt={`${preview.title} PDF preview`} width={1600} height={2262} unoptimized/></div>
+          <footer className="resume-preview-actions">
+            <button className="secondary" onClick={() => exportResume(preview.resumeId, "tex")}><Download size={16}/> Download LaTeX</button>
+            <button className="primary" onClick={downloadPreviewPdf}><Download size={16}/> Download PDF</button>
+          </footer>
+        </section>
+      </div>}
+    </main>
+  );
+}
+
+function Metric({ label, value, detail }: { label: string; value: number; detail?: string }) {
+  return <div className="metric-card"><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</div>;
+}
+function PanelTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return <div className="panel-title"><h3>{title}</h3>{action && <button onClick={onAction}>{action}<ChevronRight size={14}/></button>}</div>;
+}
+function Field({ label, value, onChange, secret }: { label: string; value: string; onChange: (v: string) => void; secret?: boolean }) {
+  return <label className="field">{label}<input type={secret ? "password" : "text"} value={value} onChange={(e) => onChange(e.target.value)}/></label>;
+}
+function EmptyState({ text }: { text: string }) { return <div className="empty-state"><div className="empty-icon"><Plus size={18}/></div><p>{text}</p></div>; }
+function JobRow({ job, match, onOpen }: { job: Job; match?: Match; onOpen: () => void }) {
+  return <button className="job-row" onClick={onOpen}><div><strong>{job.title}</strong><span>{job.company} · {job.location}</span></div>{match ? <div className="match-badge">{match.score}%</div> : null}<ChevronRight size={16}/></button>;
+}
