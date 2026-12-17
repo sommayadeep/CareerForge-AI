@@ -7,6 +7,7 @@ import { selectResumeProjects } from "@/lib/project-selection";
 import { readData } from "@/lib/store";
 import { buildResumeLatex, type ResumeContent } from "@/lib/resume-latex";
 import { getAuthenticatedClient, privateJson, privateResponse } from "@/lib/supabase/server";
+import { isResumeExportBody, readJsonBody } from "@/lib/api-validation";
 
 const require = createRequire(path.join(process.cwd(), "package.json"));
 let enginePromise: Promise<TexEngine> | undefined;
@@ -73,10 +74,9 @@ async function renderPreview(pdf: Uint8Array) {
 export async function POST(request: NextRequest) {
   const auth = await getAuthenticatedClient();
   if ("response" in auth) return auth.response;
-  const { resumeId, format } = await request.json();
-  if (format !== "pdf" && format !== "tex" && format !== "preview") {
-    return privateJson({ error: "Only PDF, preview, and LaTeX exports are supported" }, { status: 400 });
-  }
+  const parsed = await readJsonBody(request, isResumeExportBody, "resume export request");
+  if (!parsed.ok) return privateJson({ error: parsed.error }, { status: parsed.status });
+  const { resumeId, format } = parsed.value;
 
   const data = await readData(auth.supabase, auth.userId);
   const resume = data.resumeVersions.find((item) => item.id === resumeId);

@@ -1,6 +1,13 @@
 import { NextRequest } from "next/server";
-import { readData, writeData } from "@/lib/store";
+import { isGitHubScanBody, isRepositoryBulletUpdate, readJsonBody } from "@/lib/api-validation";
+import { scanGitHubRepositories, GitHubScanError } from "@/lib/github-scan";
+import { readData } from "@/lib/store";
 import { getAuthenticatedClient, privateJson } from "@/lib/supabase/server";
+import {
+  commitWorkspace,
+  readWorkspaceForMutation,
+  versionedJson,
+} from "@/lib/workspace-version";
 
 export async function GET() {
   const auth = await getAuthenticatedClient();
@@ -12,49 +19,52 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const auth = await getAuthenticatedClient();
   if ("response" in auth) return auth.response;
-  const { username, token } = await request.json();
-  if (!username?.trim()) {
-    return privateJson({ error: "GitHub username is required" }, { status: 400 });
+  const parsed = await readJsonBody(request, isGitHubScanBody, "GitHub scan request");
+  if (!parsed.ok) return privateJson({ error: parsed.error }, { status: parsed.status });
+  const versioned = await readWorkspaceForMutation(request, auth.supabase, auth.userId);
+  if (!versioned.ok) return versioned.response;
+
+  const { username, token } = parsed.value;
+  const savedBullets = new Map(
+    versioned.workspace.data.repositories.map((repo) => [repo.id, repo.bullets])
+  );
+  try {
+    const repositories = await scanGitHubRepositories(username, token, savedBullets);
+    versioned.workspace.data.repositories = repositories;
+    versioned.workspace.data.profile.links.github = `https://github.com/${username}`;
+    const saved = await commitWorkspace(auth.supabase, auth.userId, versioned.workspace);
+    if (!saved.ok) return saved.response;
+    return versionedJson(repositories, saved.revision);
+  } catch (error) {
+    if (error instanceof GitHubScanError) {
+      return privateJson({ error: error.message }, { status: error.status });
+    }
+    throw error;
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  const auth = await getAuthenticatedClient();
+  if ("response" in auth) return auth.response;
+  const parsed = await readJsonBody(request, isRepositoryBulletUpdate, "repository bullet update");
+  if (!parsed.ok) return privateJson({ error: parsed.error }, { status: parsed.status });
+  const versioned = await readWorkspaceForMutation(request, auth.supabase, auth.userId);
+  if (!versioned.ok) return versioned.response;
+
+  const { repositoryId, bullets } = parsed.value;
+  const repositoryIndex = versioned.workspace.data.repositories.findIndex(
+    (repository) => repository.id === repositoryId
+  );
+  if (repositoryIndex < 0) {
+    return privateJson({ error: "Repository not found in your workspace" }, { status: 404 });
   }
 
-  const headers: HeadersInit = { Accept: "application/vnd.github+json" };
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const response = await fetch(
-    `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=100&sort=updated`,
-    { headers, cache: "no-store" }
-  );
-  if (!response.ok) {
-    return privateJson({ error: "Could not access this GitHub account" }, { status: 502 });
-  }
-
-  const repos = await response.json();
-  const repositories = await Promise.all(
-    repos.map(async (repo: Record<string, unknown>) => {
-      let languages: string[] = [];
-      try {
-        const languageResponse = await fetch(String(repo.languages_url), { headers, cache: "no-store" });
-        if (languageResponse.ok) {
-          languages = Object.keys(await languageResponse.json());
-        }
-      } catch {}
-      return {
-        id: repo.id,
-        name: repo.name,
-        description: String(repo.description ?? ""),
-        language: repo.language ?? null,
-        languages,
-        topics: Array.isArray(repo.topics) ? repo.topics : [],
-        stars: repo.stargazers_count,
-        updatedAt: repo.updated_at,
-        url: repo.html_url,
-      };
-    })
-  );
-
-  const data = await readData(auth.supabase, auth.userId);
-  data.repositories = repositories;
-  data.profile.links.github = `https://github.com/${username}`;
-  await writeData(auth.supabase, auth.userId, data);
-  return privateJson(repositories);
+  const repository = {
+    ...versioned.workspace.data.repositories[repositoryIndex],
+    bullets: bullets.map((bullet) => bullet.trim()).filter(Boolean),
+  };
+  versioned.workspace.data.repositories[repositoryIndex] = repository;
+  const saved = await commitWorkspace(auth.supabase, auth.userId, versioned.workspace);
+  if (!saved.ok) return saved.response;
+  return versionedJson({ repository }, saved.revision);
 }

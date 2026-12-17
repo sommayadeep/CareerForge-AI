@@ -16,8 +16,8 @@ type Profile = {
   links: { github: string; linkedin: string; portfolio: string };
 };
 type Job = { id: string; title: string; company: string; location: string; workType: string; description: string; requirements: string[]; mandatory: string[]; preferred: string[]; applyUrl: string };
-type Match = { jobId: string; score: number; matched: string[]; missing: string[]; relevantProjects: string[]; eligibilityFlags: string[]; categoryScores: { label: string; score: number }[] };
-type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[] };
+type Match = { jobId: string; score: number | null; matched: string[]; missing: string[]; relevantProjects: string[]; eligibilityFlags: string[]; categoryScores: { label: string; score: number | null }[] };
+type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[]; bullets: string[] };
 type Application = { id: string; jobId: string; status: string; notes: string; resumeVersion: string | null };
 type Resume = { id: string; jobId: string; content: { title: string; summary: string; skills: string[]; missingRequirements: string[]; projects: { name: string; description: string; url: string }[] }; createdAt: string };
 
@@ -39,12 +39,33 @@ function normalizeProfile(profile: Partial<Profile>): Profile {
   };
 }
 
+function mutationError(status: number, message: string | undefined, fallback: string) {
+  if (status === 409 || status === 428) {
+    return "Your workspace changed in another request. Reload the page before saving again.";
+  }
+  return message || fallback;
+}
+
+async function responseError(response: Response, fallback: string) {
+  try {
+    const data = await response.json();
+    return mutationError(
+      response.status,
+      typeof data.error === "string" ? data.error : undefined,
+      fallback
+    );
+  } catch {
+    return mutationError(response.status, undefined, fallback);
+  }
+}
+
 export default function Home() {
   const [authStatus, setAuthStatus] = useState<"loading" | "signed-in" | "signed-out">(
     isSupabaseConfigured() ? "loading" : "signed-out"
   );
   const [authEmail, setAuthEmail] = useState("");
   const authenticatedUserId = useRef("");
+  const workspaceEtag = useRef<string | null>(null);
   const [tab, setTab] = useState("Dashboard");
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -56,6 +77,7 @@ export default function Home() {
   const [selectedJob, setSelectedJob] = useState("");
   const [githubUser, setGithubUser] = useState("");
   const [githubToken, setGithubToken] = useState("");
+  const [savingRepositoryId, setSavingRepositoryId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isResumeDragActive, setIsResumeDragActive] = useState(false);
@@ -64,25 +86,25 @@ export default function Home() {
   const [previewingResumeId, setPreviewingResumeId] = useState("");
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    const [profileRes, reposRes, jobsRes, appsRes, resumesRes] = await Promise.all([
-      fetch("/api/profile", { signal }), fetch("/api/github", { signal }), fetch("/api/jobs", { signal }),
-      fetch("/api/applications", { signal }), fetch("/api/resume", { signal }),
-    ]);
-    const failedResponse = [profileRes, reposRes, jobsRes, appsRes, resumesRes].find((response) => !response.ok);
-    if (failedResponse) {
-      if (failedResponse.status === 401) throw new Error("Your session expired. Please sign in again.");
-      if (failedResponse.status === 503) throw new Error("Account services are not configured. Please contact the site administrator.");
-      throw new Error(`Could not load your private workspace (${failedResponse.status}).`);
+    const response = await fetch("/api/workspace", { signal });
+    if (!response.ok) {
+      if (response.status === 401) throw new Error("Your session expired. Please sign in again.");
+      if (response.status === 503) throw new Error("Account services are not configured. Please contact the site administrator.");
+      throw new Error(`Could not load your private workspace (${response.status}).`);
     }
-    setProfile(normalizeProfile(await profileRes.json()));
-    setRepos(await reposRes.json());
-    const jobData = await jobsRes.json();
-    setJobs(jobData.jobs || []);
-    setMatches(jobData.matches || {});
-    setApplications(await appsRes.json());
-    setResumes(await resumesRes.json());
+    const workspace = await response.json();
+    const etag = response.headers.get("ETag");
+    if (!etag) throw new Error("The server did not return a workspace version. Reload and try again.");
+    workspaceEtag.current = etag;
+    setProfile(normalizeProfile(workspace.profile ?? {}));
+    setRepos(workspace.repositories ?? []);
+    setJobs(workspace.jobs ?? []);
+    setMatches(workspace.matches ?? {});
+    setApplications(workspace.applications ?? []);
+    setResumes(workspace.resumes ?? []);
   }, []);
   const clearWorkspace = useCallback(() => {
+    workspaceEtag.current = null;
     setProfile(emptyProfile);
     setRepos([]);
     setJobs([]);
@@ -93,6 +115,27 @@ export default function Home() {
     setGithubToken("");
     setPreview(null);
   }, []);
+
+  function getWorkspaceHeaders(json = true): HeadersInit | null {
+    if (!workspaceEtag.current) {
+      setNotice("Your workspace version is unavailable. Reload the page before saving.");
+      return null;
+    }
+    return {
+      ...(json ? { "Content-Type": "application/json" } : {}),
+      "If-Match": workspaceEtag.current,
+    };
+  }
+
+  function updateWorkspaceVersion(response: Response) {
+    const etag = response.headers.get("ETag");
+    if (!etag) {
+      setNotice("The save response did not include a workspace version. Reload before saving again.");
+      return false;
+    }
+    workspaceEtag.current = etag;
+    return true;
+  }
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
@@ -126,18 +169,34 @@ export default function Home() {
   }, [preview]);
 
   async function saveProfile() {
-    const response = await fetch("/api/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
-    if (!response.ok) { setNotice("Could not save your profile. Please try again."); return; }
-    setNotice("Career profile saved");
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
+    try {
+      const response = await fetch("/api/profile", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(profile),
+      });
+      if (!response.ok) {
+        setNotice(await responseError(response, "Could not save your profile. Please try again."));
+        return;
+      }
+      if (updateWorkspaceVersion(response)) setNotice("Career profile saved");
+    } catch {
+      setNotice("Could not save your profile. Check your connection and try again.");
+    }
   }
 
   async function uploadResume(file: File) {
+    const headers = getWorkspaceHeaders(false);
+    if (!headers) return;
     setIsUploadingResume(true);
     const form = new FormData();
     form.append("file", file);
     try {
-      const res = await fetch("/api/profile/upload", { method: "POST", body: form });
+      const res = await fetch("/api/profile/upload", { method: "POST", headers, body: form });
       const text = await res.text();
+      if (res.ok && !updateWorkspaceVersion(res)) return;
       let data: {
         error?: string;
         profile?: Profile;
@@ -151,7 +210,10 @@ export default function Home() {
           return;
         }
       }
-      if (!res.ok) { setNotice(data.error || "Resume upload failed"); return; }
+      if (!res.ok) {
+        setNotice(mutationError(res.status, data.error, "Resume upload failed"));
+        return;
+      }
       if (data.profile) setProfile(normalizeProfile(data.profile));
       const imported = data.extracted;
       setNotice(imported
@@ -165,15 +227,79 @@ export default function Home() {
   }
 
   async function scanGithub() {
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
     setNotice("Scanning repositories...");
-    const res = await fetch("/api/github", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: githubUser, token: githubToken }),
-    });
-    const data = await res.json();
-    if (!res.ok) { setNotice(data.error); return; }
-    setRepos(data);
-    setNotice(`${data.length} repositories analysed`);
+    try {
+      const res = await fetch("/api/github", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ username: githubUser, token: githubToken }),
+      });
+      const text = await res.text();
+      if (res.ok && !updateWorkspaceVersion(res)) return;
+      let data: Repo[] | { error?: string };
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("The server returned an invalid GitHub scan response.");
+      }
+      if (!res.ok) {
+        const apiError = !Array.isArray(data) && typeof data.error === "string" ? data.error : undefined;
+        setNotice(mutationError(res.status, apiError, "Could not scan GitHub repositories."));
+        return;
+      }
+      if (!Array.isArray(data)) throw new Error("The server returned invalid repository data.");
+      setRepos(data);
+      setProfile((current) => ({
+        ...current,
+        links: { ...current.links, github: `https://github.com/${githubUser.trim()}` },
+      }));
+      setNotice(`${data.length} repositories analysed`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not scan GitHub repositories.");
+    }
+  }
+
+  async function saveRepositoryBullets(repository: Repo) {
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
+    setSavingRepositoryId(repository.id);
+    try {
+      const response = await fetch("/api/github", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          repositoryId: repository.id,
+          bullets: repository.bullets,
+        }),
+      });
+      const responseText = await response.text();
+      if (response.ok && !updateWorkspaceVersion(response)) return;
+      let data: { error?: string; repository?: Repo };
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        throw new Error("The server returned an invalid response.");
+      }
+      if (!response.ok) {
+        throw new Error(mutationError(
+          response.status,
+          data.error,
+          "Could not save project bullets."
+        ));
+      }
+      if (!data.repository) throw new Error("The server did not return the saved repository.");
+      const savedRepository = data.repository;
+      setRepos((current) => current.map((item) =>
+        item.id === savedRepository.id ? savedRepository : item
+      ));
+      setNotice(`Saved resume bullets for ${savedRepository.name}`);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not save project bullets.");
+    } finally {
+      setSavingRepositoryId(null);
+    }
   }
 
   async function signOut() {
@@ -184,6 +310,8 @@ export default function Home() {
   }
 
   async function addJob() {
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     setIsAnalyzingJob(true);
@@ -191,18 +319,23 @@ export default function Home() {
     try {
       const res = await fetch("/api/jobs", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(jobForm),
         signal: controller.signal,
       });
       const responseText = await res.text();
+      if (res.ok && !updateWorkspaceVersion(res)) return;
       let data: { error?: string; job?: Job; match?: Match };
       try {
         data = JSON.parse(responseText);
       } catch {
         throw new Error("The server returned an invalid response while analysing the job.");
       }
-      if (!res.ok) throw new Error(data.error || "Job analysis failed.");
+      if (!res.ok) {
+        throw new Error(res.status === 409 || res.status === 428
+          ? "Your workspace changed in another request. Reload the page before saving again."
+          : data.error || "Job analysis failed.");
+      }
       if (!data.job?.id || !data.match) throw new Error("The server did not return the analysed job details.");
       await refresh(controller.signal);
       setSelectedJob(data.job.id);
@@ -224,9 +357,19 @@ export default function Home() {
 
   async function generateResume() {
     if (!selectedJob) return;
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
     setNotice("Generating evidence-backed resume...");
-    const res = await fetch("/api/resume", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId: selectedJob }) });
-    if (!res.ok) { setNotice("Could not generate resume"); return; }
+    const res = await fetch("/api/resume", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jobId: selectedJob }),
+    });
+    if (!res.ok) {
+      setNotice(await responseError(res, "Could not generate resume"));
+      return;
+    }
+    if (!updateWorkspaceVersion(res)) return;
     const resume = await res.json();
     setResumes((current) => [resume, ...current]);
     setTab("Resume Studio");
@@ -281,13 +424,35 @@ export default function Home() {
   }
 
   async function saveApplication(jobId: string) {
-    await fetch("/api/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jobId, status: "Saved" }) });
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
+    const response = await fetch("/api/applications", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jobId, status: "Saved" }),
+    });
+    if (!response.ok) {
+      setNotice(await responseError(response, "Could not save this opportunity."));
+      return;
+    }
+    if (!updateWorkspaceVersion(response)) return;
     await refresh();
     setNotice("Application saved");
   }
 
   async function updateApplication(application: Application, status: string) {
-    await fetch("/api/applications", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...application, status }) });
+    const headers = getWorkspaceHeaders();
+    if (!headers) return;
+    const response = await fetch("/api/applications", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ jobId: application.jobId, status }),
+    });
+    if (!response.ok) {
+      setNotice(await responseError(response, "Could not update this application."));
+      return;
+    }
+    if (!updateWorkspaceVersion(response)) return;
     await refresh();
   }
 
@@ -349,7 +514,7 @@ export default function Home() {
               <div className="hero-actions"><button className="primary" onClick={() => setTab("Career Profile")}><Plus size={17}/> Complete profile</button><button className="secondary" onClick={() => setTab("Job Discovery")}>Add an opportunity</button></div>
             </div>
             <div className="metric-grid">
-              <Metric label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score >= 70).length} strong matches`} />
+              <Metric label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score !== null && m.score >= 70).length} strong matches`} />
               <Metric label="Repositories" value={repos.length} detail="Evidence sources" />
               <Metric label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
               <Metric label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
@@ -441,11 +606,33 @@ export default function Home() {
               <Field label="Username" value={githubUser} onChange={setGithubUser}/>
               <Field label="Personal access token (optional)" value={githubToken} onChange={setGithubToken} secret/>
               <button className="primary" onClick={scanGithub}><GitBranch size={17}/> Scan repositories</button>
-            </div></div>
+            </div><p className="github-bullets-help">Add your own verified bullets to each repository. A project is only included in a tailored resume after you save at least one bullet; repository descriptions are never turned into resume claims.</p></div>
             <div className="repo-grid">{repos.map((repo) => <div className="repo-card" key={repo.id}>
               <div className="repo-card-head"><div className="repo-icon"><GitBranch size={17}/></div><a href={repo.url} target="_blank">{repo.name}</a></div>
               <p>{repo.description || "No repository description"}</p>
               <div className="chip-row">{(repo.languages.length ? repo.languages : [repo.language].filter(Boolean) as string[]).slice(0, 5).map((language) => <span key={language}>{language}</span>)}</div>
+              <label className="field repo-bullets-field">Verified resume bullets (one per line)
+                <textarea
+                  rows={4}
+                  aria-label={`Verified resume bullets for ${repo.name}`}
+                  placeholder="Describe what you personally built or contributed."
+                  value={repo.bullets.join("\n")}
+                  onChange={(event) => {
+                    const bullets = event.target.value.split("\n");
+                    setRepos((current) => current.map((item) =>
+                      item.id === repo.id ? { ...item, bullets } : item
+                    ));
+                  }}
+                />
+              </label>
+              <small className="field-hint">Only saved bullets are used in your resume.</small>
+              <button
+                className="secondary repo-bullets-save"
+                disabled={savingRepositoryId === repo.id}
+                onClick={() => void saveRepositoryBullets(repo)}
+              >
+                {savingRepositoryId === repo.id ? "Saving..." : "Save bullets"}
+              </button>
             </div>)}</div>
             {!repos.length && <div className="panel"><EmptyState text="Enter a GitHub username to scan public repositories." /></div>}
           </div>
@@ -473,7 +660,29 @@ export default function Home() {
             {jobs.filter((job) => job.id === selectedJob).map((job) => {
               const match = matches[job.id];
               return <Fragment key={job.id}><div className="panel"><p className="eyebrow">SELECTED OPPORTUNITY</p><h2>{job.title}</h2><h3>{job.company} · {job.location}</h3><div className="chip-row">{job.requirements.map((skill) => <span key={skill}>{skill}</span>)}</div><div className="form-actions"><button className="primary" onClick={generateResume}><Sparkles size={17}/> Generate tailored resume</button>{job.applyUrl && <a className="secondary" href={job.applyUrl} target="_blank">Open application</a>}<button className="secondary" onClick={() => saveApplication(job.id)}>Save application</button></div></div>
-              {match && <div className="match-layout"><div className="score-card"><div className="score-ring" style={{ "--score": `${match.score * 3.6}deg` } as React.CSSProperties}><strong>{match.score}%</strong><span>match</span></div><p>Explainable estimate — not a hiring prediction.</p></div><div className="panel"><PanelTitle title="Why you match"/><div className="match-columns"><div><h4>Matched</h4>{match.matched.map((item) => <div className="fact good" key={item}><CheckCircle2 size={15}/>{item}</div>)}</div><div><h4>Missing or unverified</h4>{match.missing.map((item) => <div className="fact warn" key={item}>{item}</div>)}</div></div>{match.eligibilityFlags.map((flag) => <div className="eligibility" key={flag}>{flag}</div>)}</div></div>}</Fragment>;
+              {match && <div className="match-layout">
+                <div className="score-card">
+                  <div className="score-ring" style={{ "--score": `${(match.score ?? 0) * 3.6}deg` } as React.CSSProperties}>
+                    <strong>{match.score === null ? "—" : `${match.score}%`}</strong>
+                    <span>{match.score === null ? "not assessed" : "match"}</span>
+                  </div>
+                  <p>Explainable estimate — not a hiring prediction.</p>
+                </div>
+                <div className="panel">
+                  <PanelTitle title="Why you match"/>
+                  <div className="match-category-list">{match.categoryScores.map((category) => (
+                    <div className="match-category" key={category.label}>
+                      <span>{category.label}</span>
+                      <strong>{category.score === null ? "not assessed" : `${category.score}%`}</strong>
+                    </div>
+                  ))}</div>
+                  <div className="match-columns">
+                    <div><h4>Matched</h4>{match.matched.map((item) => <div className="fact good" key={item}><CheckCircle2 size={15}/>{item}</div>)}</div>
+                    <div><h4>Missing or unverified</h4>{match.missing.map((item) => <div className="fact warn" key={item}>{item}</div>)}</div>
+                  </div>
+                  {match.eligibilityFlags.map((flag) => <div className="eligibility" key={flag}>{flag}</div>)}
+                </div>
+              </div>}</Fragment>;
             })}
           </div>
         )}
@@ -525,5 +734,5 @@ function Field({ label, value, onChange, secret }: { label: string; value: strin
 }
 function EmptyState({ text }: { text: string }) { return <div className="empty-state"><div className="empty-icon"><Plus size={18}/></div><p>{text}</p></div>; }
 function JobRow({ job, match, onOpen }: { job: Job; match?: Match; onOpen: () => void }) {
-  return <button className="job-row" onClick={onOpen}><div><strong>{job.title}</strong><span>{job.company} · {job.location}</span></div>{match ? <div className="match-badge">{match.score}%</div> : null}<ChevronRight size={16}/></button>;
+  return <button className="job-row" onClick={onOpen}><div><strong>{job.title}</strong><span>{job.company} · {job.location}</span></div>{match ? <div className="match-badge">{match.score === null ? "not assessed" : `${match.score}%`}</div> : null}<ChevronRight size={16}/></button>;
 }

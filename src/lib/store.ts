@@ -27,6 +27,7 @@ export type Repository = {
   stars: number;
   updatedAt: string;
   url: string;
+  bullets: string[];
 };
 
 export type Job = {
@@ -45,8 +46,8 @@ export type Job = {
 
 export type Match = {
   jobId: string;
-  score: number;
-  categoryScores: { label: string; score: number }[];
+  score: number | null;
+  categoryScores: { label: string; score: number | null }[];
   matched: string[];
   missing: string[];
   relevantProjects: string[];
@@ -79,6 +80,18 @@ export type Data = {
   applications: Application[];
   resumeVersions: ResumeVersion[];
 };
+
+export type Workspace = {
+  data: Data;
+  revision: string | null;
+};
+
+export class WorkspaceConflictError extends Error {
+  constructor() {
+    super("The workspace changed while this update was being saved");
+    this.name = "WorkspaceConflictError";
+  }
+}
 
 const defaultData: Data = {
   profile: {
@@ -117,7 +130,12 @@ function normalizeData(data: Partial<Data> | null | undefined): Data {
       projects: data?.profile?.projects ?? [],
       certifications: data?.profile?.certifications ?? [],
     },
-    repositories: data?.repositories ?? [],
+    repositories: (data?.repositories ?? []).map((repo) => ({
+      ...repo,
+      bullets: Array.isArray(repo.bullets)
+        ? repo.bullets.filter((bullet): bullet is string => typeof bullet === "string")
+        : [],
+    })),
     jobs: data?.jobs ?? [],
     matches: data?.matches ?? {},
     applications: data?.applications ?? [],
@@ -125,19 +143,60 @@ function normalizeData(data: Partial<Data> | null | undefined): Data {
   };
 }
 
-export async function readData(supabase: SupabaseClient, userId: string): Promise<Data> {
+export async function readWorkspace(supabase: SupabaseClient, userId: string): Promise<Workspace> {
   const { data: workspace, error } = await supabase
     .from("career_workspaces")
-    .select("data")
+    .select("data, updated_at")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error(`Could not load your workspace: ${error.message}`);
-  return normalizeData(workspace?.data as Partial<Data> | undefined);
+  return {
+    data: normalizeData(workspace?.data as Partial<Data> | undefined),
+    revision: workspace?.updated_at ?? null,
+  };
 }
 
-export async function writeData(supabase: SupabaseClient, userId: string, data: Data) {
-  const { error } = await supabase
+export async function readData(supabase: SupabaseClient, userId: string): Promise<Data> {
+  return (await readWorkspace(supabase, userId)).data;
+}
+
+export async function writeWorkspace(
+  supabase: SupabaseClient,
+  userId: string,
+  data: Data,
+  expectedRevision: string | null
+) {
+  let updatedAt: string;
+  if (expectedRevision) {
+    const previousRevisionTime = Date.parse(expectedRevision);
+    if (!Number.isFinite(previousRevisionTime)) {
+      throw new Error("Could not determine the next workspace revision");
+    }
+    updatedAt = new Date(Math.max(Date.now(), previousRevisionTime + 1)).toISOString();
+  } else {
+    updatedAt = new Date().toISOString();
+  }
+
+  if (expectedRevision === null) {
+    const { data: inserted, error } = await supabase
+      .from("career_workspaces")
+      .insert({ user_id: userId, data, updated_at: updatedAt })
+      .select("updated_at")
+      .maybeSingle();
+    if (error?.code === "23505") throw new WorkspaceConflictError();
+    if (error) throw new Error(`Could not save your workspace: ${error.message}`);
+    if (!inserted) throw new WorkspaceConflictError();
+    return inserted.updated_at;
+  }
+
+  const { data: updated, error } = await supabase
     .from("career_workspaces")
-    .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    .update({ data, updated_at: updatedAt })
+    .eq("user_id", userId)
+    .eq("updated_at", expectedRevision)
+    .select("updated_at")
+    .maybeSingle();
   if (error) throw new Error(`Could not save your workspace: ${error.message}`);
+  if (!updated) throw new WorkspaceConflictError();
+  return updated.updated_at;
 }
