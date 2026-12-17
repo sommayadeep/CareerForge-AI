@@ -306,8 +306,17 @@ export default function Home() {
     <main className="app-shell">
       <aside className="sidebar">
         <div className="brand"><div className="brand-mark">RY</div><div><strong>RoleYukti</strong><span>Career strategy</span></div></div>
-        <nav>{nav.map(([label, Icon]) => (
-          <button key={label} className={tab === label ? "nav-active" : ""} onClick={() => setTab(label)}><Icon size={18}/>{label}</button>
+        <nav aria-label="Main navigation">{nav.map(([label, Icon]) => (
+          <button
+            key={label}
+            className={tab === label ? "nav-active" : ""}
+            onClick={() => setTab(label)}
+            aria-label={label}
+            aria-current={tab === label ? "page" : undefined}
+          >
+            <Icon size={18} aria-hidden="true" />
+            <span className="nav-label">{label}</span>
+          </button>
         ))}</nav>
         <div className="local-status"><span className="status-dot"/><div><strong>Private workspace</strong><span>Account-scoped data</span></div></div>
       </aside>
