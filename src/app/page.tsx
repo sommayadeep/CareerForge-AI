@@ -17,7 +17,7 @@ type Profile = {
 };
 type Job = { id: string; title: string; company: string; location: string; workType: string; description: string; requirements: string[]; mandatory: string[]; preferred: string[]; applyUrl: string };
 type Match = { jobId: string; score: number | null; matched: string[]; missing: string[]; relevantProjects: string[]; eligibilityFlags: string[]; categoryScores: { label: string; score: number | null }[] };
-type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[]; bullets: string[] };
+type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[] };
 type Application = { id: string; jobId: string; status: string; notes: string; resumeVersion: string | null };
 type Resume = { id: string; jobId: string; content: { title: string; summary: string; skills: string[]; missingRequirements: string[]; projects: { name: string; description: string; url: string }[] }; createdAt: string };
 
@@ -77,7 +77,6 @@ export default function Home() {
   const [selectedJob, setSelectedJob] = useState("");
   const [githubUser, setGithubUser] = useState("");
   const [githubToken, setGithubToken] = useState("");
-  const [savingRepositoryId, setSavingRepositoryId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isResumeDragActive, setIsResumeDragActive] = useState(false);
@@ -258,47 +257,6 @@ export default function Home() {
       setNotice(`${data.length} repositories analysed`);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Could not scan GitHub repositories.");
-    }
-  }
-
-  async function saveRepositoryBullets(repository: Repo) {
-    const headers = getWorkspaceHeaders();
-    if (!headers) return;
-    setSavingRepositoryId(repository.id);
-    try {
-      const response = await fetch("/api/github", {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({
-          repositoryId: repository.id,
-          bullets: repository.bullets,
-        }),
-      });
-      const responseText = await response.text();
-      if (response.ok && !updateWorkspaceVersion(response)) return;
-      let data: { error?: string; repository?: Repo };
-      try {
-        data = JSON.parse(responseText);
-      } catch {
-        throw new Error("The server returned an invalid response.");
-      }
-      if (!response.ok) {
-        throw new Error(mutationError(
-          response.status,
-          data.error,
-          "Could not save project bullets."
-        ));
-      }
-      if (!data.repository) throw new Error("The server did not return the saved repository.");
-      const savedRepository = data.repository;
-      setRepos((current) => current.map((item) =>
-        item.id === savedRepository.id ? savedRepository : item
-      ));
-      setNotice(`Saved resume bullets for ${savedRepository.name}`);
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Could not save project bullets.");
-    } finally {
-      setSavingRepositoryId(null);
     }
   }
 
@@ -606,33 +564,11 @@ export default function Home() {
               <Field label="Username" value={githubUser} onChange={setGithubUser}/>
               <Field label="Personal access token (optional)" value={githubToken} onChange={setGithubToken} secret/>
               <button className="primary" onClick={scanGithub}><GitBranch size={17}/> Scan repositories</button>
-            </div><p className="github-bullets-help">Add your own verified bullets to each repository. A project is only included in a tailored resume after you save at least one bullet; repository descriptions are never turned into resume claims.</p></div>
+            </div></div>
             <div className="repo-grid">{repos.map((repo) => <div className="repo-card" key={repo.id}>
               <div className="repo-card-head"><div className="repo-icon"><GitBranch size={17}/></div><a href={repo.url} target="_blank">{repo.name}</a></div>
               <p>{repo.description || "No repository description"}</p>
               <div className="chip-row">{(repo.languages.length ? repo.languages : [repo.language].filter(Boolean) as string[]).slice(0, 5).map((language) => <span key={language}>{language}</span>)}</div>
-              <label className="field repo-bullets-field">Verified resume bullets (one per line)
-                <textarea
-                  rows={4}
-                  aria-label={`Verified resume bullets for ${repo.name}`}
-                  placeholder="Describe what you personally built or contributed."
-                  value={repo.bullets.join("\n")}
-                  onChange={(event) => {
-                    const bullets = event.target.value.split("\n");
-                    setRepos((current) => current.map((item) =>
-                      item.id === repo.id ? { ...item, bullets } : item
-                    ));
-                  }}
-                />
-              </label>
-              <small className="field-hint">Only saved bullets are used in your resume.</small>
-              <button
-                className="secondary repo-bullets-save"
-                disabled={savingRepositoryId === repo.id}
-                onClick={() => void saveRepositoryBullets(repo)}
-              >
-                {savingRepositoryId === repo.id ? "Saving..." : "Save bullets"}
-              </button>
             </div>)}</div>
             {!repos.length && <div className="panel"><EmptyState text="Enter a GitHub username to scan public repositories." /></div>}
           </div>
