@@ -65,7 +65,7 @@ export default function Home() {
   );
   const [authEmail, setAuthEmail] = useState("");
   const authenticatedUserId = useRef("");
-  const workspaceEtag = useRef<string | null>(null);
+  const workspaceVersion = useRef<string | null>(null);
   const [tab, setTab] = useState("Dashboard");
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [repos, setRepos] = useState<Repo[]>([]);
@@ -93,9 +93,9 @@ export default function Home() {
       throw new Error(`Could not load your private workspace (${response.status}).`);
     }
     const workspace = await response.json();
-    const etag = response.headers.get("ETag");
-    if (!etag) throw new Error("The server did not return a workspace version. Reload and try again.");
-    workspaceEtag.current = etag;
+    const version = response.headers.get("X-Workspace-Version");
+    if (!version) throw new Error("The server did not return a workspace version. Reload and try again.");
+    workspaceVersion.current = version;
     setProfile(normalizeProfile(workspace.profile ?? {}));
     setRepos(workspace.repositories ?? []);
     setJobs(workspace.jobs ?? []);
@@ -104,7 +104,7 @@ export default function Home() {
     setResumes(workspace.resumes ?? []);
   }, []);
   const clearWorkspace = useCallback(() => {
-    workspaceEtag.current = null;
+    workspaceVersion.current = null;
     setProfile(emptyProfile);
     setRepos([]);
     setJobs([]);
@@ -117,23 +117,23 @@ export default function Home() {
   }, []);
 
   function getWorkspaceHeaders(json = true): HeadersInit | null {
-    if (!workspaceEtag.current) {
+    if (!workspaceVersion.current) {
       setNotice("Your workspace version is unavailable. Reload the page before saving.");
       return null;
     }
     return {
       ...(json ? { "Content-Type": "application/json" } : {}),
-      "If-Match": workspaceEtag.current,
+      "X-Workspace-Version": workspaceVersion.current,
     };
   }
 
   function updateWorkspaceVersion(response: Response) {
-    const etag = response.headers.get("ETag");
-    if (!etag) {
+    const version = response.headers.get("X-Workspace-Version");
+    if (!version) {
       setNotice("The save response did not include a workspace version. Reload before saving again.");
       return false;
     }
-    workspaceEtag.current = etag;
+    workspaceVersion.current = version;
     return true;
   }
   useEffect(() => {

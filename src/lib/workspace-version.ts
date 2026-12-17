@@ -18,13 +18,11 @@ type CommitResult =
 export const WORKSPACE_CONFLICT_MESSAGE =
   "Your workspace changed in another request. Reload it before saving again.";
 
-function etag(revision: string | null) {
-  return `"${revision ?? "0"}"`;
-}
+const WORKSPACE_VERSION_HEADER = "X-Workspace-Version";
 
 export function versionedJson(body: unknown, revision: string | null, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
-  headers.set("ETag", etag(revision));
+  headers.set(WORKSPACE_VERSION_HEADER, revision ?? "0");
   return privateJson(body, { ...init, headers });
 }
 
@@ -33,21 +31,14 @@ export async function readWorkspaceForMutation(
   supabase: SupabaseClient,
   userId: string
 ): Promise<VersionedResult> {
-  const header = request.headers.get("if-match");
+  const header = request.headers.get(WORKSPACE_VERSION_HEADER.toLowerCase());
   if (!header) {
     return {
       ok: false,
       response: privateJson({ error: "Reload your workspace before saving." }, { status: 428 }),
     };
   }
-  const match = /^"([^"]+)"$/.exec(header);
-  if (!match) {
-    return {
-      ok: false,
-      response: privateJson({ error: "Invalid workspace version." }, { status: 400 }),
-    };
-  }
-  const expectedRevision = match[1] === "0" ? null : match[1];
+  const expectedRevision = header === "0" ? null : header;
   const workspace = await readWorkspace(supabase, userId);
   if (workspace.revision !== expectedRevision) {
     return {
