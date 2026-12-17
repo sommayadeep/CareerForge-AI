@@ -57,6 +57,8 @@ export default function Home() {
   const [githubUser, setGithubUser] = useState("");
   const [githubToken, setGithubToken] = useState("");
   const [notice, setNotice] = useState("");
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
+  const [isResumeDragActive, setIsResumeDragActive] = useState(false);
   const [isAnalyzingJob, setIsAnalyzingJob] = useState(false);
   const [preview, setPreview] = useState<{ resumeId: string; title: string; url: string } | null>(null);
   const [previewingResumeId, setPreviewingResumeId] = useState("");
@@ -130,6 +132,7 @@ export default function Home() {
   }
 
   async function uploadResume(file: File) {
+    setIsUploadingResume(true);
     const form = new FormData();
     form.append("file", file);
     try {
@@ -156,6 +159,8 @@ export default function Home() {
         : "Resume parsed. Review extracted profile details.");
     } catch {
       setNotice("Resume upload failed. Check that the server is running.");
+    } finally {
+      setIsUploadingResume(false);
     }
   }
 
@@ -370,7 +375,41 @@ export default function Home() {
             </div>
             <div className="panel upload-panel">
               <div className="upload-icon"><UploadCloud size={24}/></div><h3>Import master resume</h3><p>PDF or DOCX</p>
-              <label className="secondary upload-button">Choose file<input type="file" accept=".pdf,.docx" onChange={(e) => e.target.files?.[0] && uploadResume(e.target.files[0])}/></label>
+              <label
+                className={`upload-button${isUploadingResume ? " is-uploading" : ""}${isResumeDragActive ? " is-dragging" : ""}`}
+                aria-busy={isUploadingResume}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  if (!isUploadingResume) setIsResumeDragActive(true);
+                }}
+                onDragOver={(event) => event.preventDefault()}
+                onDragLeave={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsResumeDragActive(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setIsResumeDragActive(false);
+                  const file = event.dataTransfer.files[0];
+                  if (file && !isUploadingResume) void uploadResume(file);
+                }}
+              >
+                <span className="upload-button-icon" aria-hidden="true"><UploadCloud size={18}/></span>
+                <span className="upload-button-text">
+                  {isUploadingResume ? "Parsing your resume..." : isResumeDragActive ? "Drop it to upload" : "Drop file to upload"}
+                </span>
+                <input
+                  type="file"
+                  accept=".pdf,.docx"
+                  aria-label="Choose a PDF or DOCX resume"
+                  disabled={isUploadingResume}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const file = input.files?.[0];
+                    input.value = "";
+                    if (file) void uploadResume(file);
+                  }}
+                />
+              </label>
               <small>Documents are parsed locally.</small>
             </div>
           </div>
