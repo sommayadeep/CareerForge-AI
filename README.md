@@ -66,7 +66,7 @@ The app is designed to run as a Node.js Next.js service with Supabase providing 
 5. Configure a custom SMTP sender for account confirmations and password resets.
 6. Deploy, create two test accounts, and verify each sees only its own profile, jobs, repositories, applications, and resumes before inviting users.
 
-Resume upload and export need the PDF.js worker at runtime; export also needs the GlyphTeX WebAssembly engine and TeX bundle. [`next.config.ts`](./next.config.ts) explicitly includes these assets in the Vercel function traces.
+Resume upload and export need the PDF.js worker and native canvas package at runtime; export also needs the GlyphTeX WebAssembly engine and TeX bundle. [`next.config.ts`](./next.config.ts) explicitly includes these assets in the Vercel function traces.
 
 Use the public publishable key only. Never put a Supabase service-role key in `NEXT_PUBLIC_*` variables, client code, or this repository. Configure Supabase backups and account recovery before launch.
 
