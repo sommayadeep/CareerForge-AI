@@ -10,6 +10,7 @@ import {
   BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound,
   GitBranch, LayoutDashboard, ClipboardList, Plus, Sparkles, UploadCloud
 } from "lucide-react";
+import { Sunrise } from "./sunrise";
 import { AuthGate } from "@/app/auth-gate";
 import { createClient as createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/browser";
 
@@ -76,6 +77,7 @@ export default function Home() {
   const [authStatus, setAuthStatus] = useState<"loading" | "signed-in" | "signed-out">(
     isSupabaseConfigured() ? "loading" : "signed-out"
   );
+  const [showArrival, setShowArrival] = useState(false);
   const [authEmail, setAuthEmail] = useState("");
   const authenticatedUserId = useRef("");
   const workspaceVersion = useRef<string | null>(null);
@@ -153,6 +155,13 @@ export default function Home() {
     if (!supabase) return;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (window.location.hash === "#signed-in") {
+        window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        if (session && window.matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+          setShowArrival(true);
+        }
+      }
+      if (!session) setShowArrival(false);
       const nextUserId = session?.user.id ?? "";
       const userChanged = authenticatedUserId.current !== nextUserId;
       if (userChanged) clearWorkspace();
@@ -443,6 +452,19 @@ export default function Home() {
 
   return (
     <main className="app-shell" onPointerDown={playTouchIcon}>
+      {showArrival && (
+        <div className="login-arrival" role="status" onAnimationEnd={(event) => {
+          if (event.target === event.currentTarget) setShowArrival(false);
+        }}>
+          <div className="arrival-sun" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M17 32l10 10 20-21" pathLength="1" strokeWidth="5" />
+            </svg>
+          </div>
+          <p>Signed in to <em>RoleYukti</em></p>
+          <Sunrise />
+        </div>
+      )}
       <aside className="sidebar">
         <div className="brand">
           <Image
@@ -481,7 +503,7 @@ export default function Home() {
         <div className="local-status"><span className="status-dot"/><div><strong>Private workspace</strong><span>Account-scoped data</span></div></div>
       </aside>
 
-      <section className="content" key={tab}>
+      <section className="content">
         <header className="topbar">
           <div><p className="eyebrow">RoleYukti</p><h1>{tab === "Jobs" ? "Job match" : tab}</h1></div>
           <div className="account-actions">
@@ -497,25 +519,37 @@ export default function Home() {
           </div>
         </header>
 
+        <div className="workspace-view" key={tab}>
         {tab === "Dashboard" && (
           <div className="page-stack">
-            <div className="hero-card">
-              <div><p className="eyebrow">YOUR NEXT MOVE</p><h2>{profile.name ? `Welcome back, ${profile.name}.` : "Make your next move."}</h2><p>{nextStep.text}</p></div>
-              <div className="hero-actions"><button className="primary" onClick={() => setTab(nextStep.tab)}>{nextStep.action}<ChevronRight size={17}/></button><button className="secondary" onClick={() => setTab(nextStep.tab === "Job Discovery" ? "GitHub Intelligence" : "Job Discovery")}>{nextStep.tab === "Job Discovery" ? "Review GitHub" : "Manage jobs"}</button></div>
-            </div>
+            <section className="workspace-welcome">
+              <Sunrise />
+              <h2>{profile.name.trim()
+                ? <>Welcome back, <em>{profile.name.trim().split(/\s+/)[0]}.</em></>
+                : <>Make your <em>next move.</em></>}</h2>
+              <p>{nextStep.text}</p>
+              <div className="welcome-actions">
+                <button className="primary" onClick={() => setTab(nextStep.tab)}>
+                  {nextStep.action}<ChevronRight size={17}/>
+                </button>
+                <button className="secondary" onClick={() => setTab(nextStep.tab === "Job Discovery" ? "GitHub Intelligence" : "Job Discovery")}>
+                  {nextStep.tab === "Job Discovery" ? "Review GitHub" : "Manage jobs"}
+                </button>
+              </div>
+            </section>
             <div className="metric-grid">
               <Metric icon={BriefcaseBusiness} onOpen={() => setTab("Job Discovery")} label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score !== null && m.score >= 70).length} strong matches`} />
-              <Metric icon={GitBranch} onOpen={() => setTab("GitHub Intelligence")} label="Repositories" value={repos.length} detail="Evidence sources" />
+              <Metric icon={GitBranch} onOpen={() => setTab("GitHub Intelligence")} label="Repositories" value={repos.length} detail="GitHub projects" />
               <Metric icon={ClipboardList} onOpen={() => setTab("Applications")} label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
-              <Metric icon={Sparkles} onOpen={() => setTab("Resume Studio")} label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
+              <Metric icon={Sparkles} onOpen={() => setTab("Resume Studio")} label="Resume versions" value={resumes.length} detail="Tailored drafts" />
             </div>
             <div className="two-column">
-              <div className="panel"><PanelTitle title="Priority opportunities" action="View all" onAction={() => setTab("Job Discovery")}/>
+              <div className="panel"><PanelTitle title="Recent jobs" action="View all" onAction={() => setTab("Job Discovery")}/>
                 {jobs.slice(0, 4).map((job) => <JobRow key={job.id} job={job} match={matches[job.id]} onOpen={() => { setSelectedJob(job.id); setTab("Jobs"); }} />)}
                 {!jobs.length && <EmptyState text="Paste a job description to calculate your first match." />}
               </div>
-              <div className="panel"><PanelTitle title="Career evidence" action="Manage" onAction={() => setTab("GitHub Intelligence")}/>
-                {repos.slice(0, 5).map((repo) => <div className="repo-row" key={repo.id}><div className="repo-icon"><GitBranch size={16}/></div><div><strong>{repo.name}</strong><span>{repo.language || "Mixed"} · {repo.stars} stars</span></div><ChevronRight size={16}/></div>)}
+              <div className="panel"><PanelTitle title="GitHub projects" action="Manage" onAction={() => setTab("GitHub Intelligence")}/>
+                {repos.slice(0, 5).map((repo) => <a className="repo-row" key={repo.id} href={repo.url} target="_blank" rel="noopener noreferrer"><div className="repo-icon"><GitBranch size={16}/></div><div><strong>{repo.name}</strong><span>{repo.language || "Mixed"} · {repo.stars} {repo.stars === 1 ? "star" : "stars"}</span></div><ChevronRight size={16}/></a>)}
                 {!repos.length && <EmptyState text="Connect GitHub to build evidence-backed project entries." />}
               </div>
             </div>
@@ -702,6 +736,7 @@ export default function Home() {
             <div className="panel"><PanelTitle title="Application tracker"/>{applications.map((application) => { const job = jobs.find((item) => item.id === application.jobId); return <div className="application-row" key={application.id}><div><strong>{job?.title || "Unknown role"}</strong><span>{job?.company || "Unknown company"}</span></div><select value={application.status} onChange={(e) => updateApplication(application, e.target.value)}>{["Discovered","Saved","Analysed","Resume generated","Awaiting approval","Applied","Assessment","Interview","Rejected","Offer"].map((status) => <option key={status}>{status}</option>)}</select></div>; })}{!applications.length && <EmptyState text="Save an opportunity to begin tracking it."/>}</div>
           </div>
         )}
+        </div>
       </section>
       {preview && <div className="resume-preview-overlay" onMouseDown={(event) => {
         if (event.target === event.currentTarget) setPreview(null);
@@ -796,7 +831,7 @@ function Metric({ icon: Icon, onOpen, label, value, detail }: { icon?: typeof Gi
   return <button className="metric-card" onClick={onOpen}><Icon size={18} aria-hidden="true"/><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</button>;
 }
 function PanelTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
-  return <div className="panel-title"><h3>{title}</h3>{action && <button onClick={onAction}>{action}<ChevronRight size={14}/></button>}</div>;
+  return <div className="panel-title"><h3>{title}</h3>{action && (onAction ? <button onClick={onAction}>{action}<ChevronRight size={14}/></button> : <small>{action}</small>)}</div>;
 }
 function Field({ label, value, onChange, secret }: { label: string; value: string; onChange: (v: string) => void; secret?: boolean }) {
   return <label className="field">{label}<input type={secret ? "password" : "text"} value={value} onChange={(e) => onChange(e.target.value)}/></label>;

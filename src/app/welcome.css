@@ -89,3 +89,6 @@
   .welcome button:hover:enabled { transform:translateY(-2px); box-shadow:0 14px 26px #172d5438 }
   .welcome button:active:enabled { transform:scale(.98) }
 }
+
+/* Keep the sign-in controls from flashing during the OAuth return. */
+.welcome:target :is(.welcome-copy, footer, .sun-disc) { visibility: hidden }

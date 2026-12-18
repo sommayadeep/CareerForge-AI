@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
     try {
       const supabase = await createClient();
       const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (!error) return NextResponse.redirect(new URL("/", request.url));
+      if (!error) return NextResponse.redirect(new URL("/#signed-in", request.url));
       console.error("Google OAuth code exchange failed", error.message);
     } catch (error) {
       console.error("Google OAuth callback failed", error);

@@ -1,0 +1,162 @@
+.app-shell {
+  --line: #dce5f3;
+  background: radial-gradient(ellipse at 90% 95%, #ffe8d99c, transparent 50%),
+    linear-gradient(155deg, #eaf2ff, #f8faff 58%, #f4f6ff);
+}
+.app-shell .sidebar {
+  background: #ffffffc9;
+  backdrop-filter: blur(22px) saturate(130%);
+}
+.workspace-view { min-width: 0 }
+.workspace-welcome {
+  --land: clamp(80px, 9vw, 130px);
+  --sun: clamp(48px, 5vw, 74px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  text-align: center;
+  padding: 28px 16px calc(var(--land) * .38 + var(--sun) + 16px);
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 100%, #ffbc86, #ffe4ce 26%, transparent 62%),
+    linear-gradient(#deeaff, #fcfbfa 58%, #e3e7f7);
+  box-shadow: inset 0 0 0 1px #b3c9ee55, 0 10px 28px #203e770a;
+}
+.workspace-welcome h2 {
+  color: #102649;
+  font-size: clamp(30px, 3.6vw, 54px);
+  line-height: 1.13;
+  letter-spacing: -.055em;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.workspace-welcome em { font: italic 1.06em Georgia, serif; color: #284f92 }
+.workspace-welcome p {
+  margin: 9px auto 18px;
+  color: #435879;
+  font-size: clamp(14px, 1.2vw, 16px);
+  text-wrap: balance;
+}
+.welcome-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px }
+.app-shell :is(.primary, .secondary) { border-radius: 999px; padding-inline: 18px }
+.app-shell .primary {
+  background: #102649;
+  color: white;
+  box-shadow: 0 5px 14px #142d571f;
+}
+.app-shell .secondary { background: #ffffffcf; border: 1px solid #cddbef; color: #18345e }
+.app-shell :is(.panel, .metric-card, .repo-card) {
+  border-color: #dce5f3;
+  background: #ffffffde;
+  box-shadow: 0 5px 22px #18396008;
+}
+.app-shell .metric-card { padding: 16px }
+.app-shell .metric-card svg { position: absolute; right: 14px; top: 16px }
+.app-shell .metric-card strong { margin: 6px 0 2px; font-variant-numeric: tabular-nums }
+.app-shell .repo-row { min-height: 60px; height: auto; padding-block: 10px; border-radius: 10px }
+.app-shell :is(input:not([type=checkbox],[type=radio],[type=file]), textarea, select) {
+  border-radius: 12px;
+  background-color: #f7faff;
+  border-color: #d7e2f3;
+}
+.app-shell :is(input,textarea,select):focus {
+  border-color: #537ec3;
+  box-shadow: 0 0 0 4px #527ec318;
+}
+@media (hover: hover) {
+  .app-shell .primary:enabled:hover { background: #244779 }
+  .app-shell :is(.secondary:enabled, .repo-row, .job-row):hover { background: #edf4ff }
+  .app-shell button.metric-card:hover {
+    transform: translateY(-3px);
+    background: white;
+    box-shadow: 0 10px 24px #18396012;
+  }
+}
+@media (max-width: 1100px) {
+  .app-shell .metric-card svg { position: static; margin-bottom: 8px }
+}
+@media (max-width: 600px) {
+  .workspace-welcome { padding-inline: 10px; padding-top: 22px; border-radius: 20px }
+  .welcome-actions { gap: 6px }
+  .welcome-actions :is(.primary, .secondary) { font-size: 12px; padding-inline: 11px; width: auto }
+  .app-shell .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+  .app-shell .metric-card { display: flex; flex-direction: column; align-items: flex-start; padding: 12px }
+  .app-shell .metric-card strong { font-size: 26px }
+  .app-shell .metric-card :is(span,small) { font-size: 12px; overflow-wrap: anywhere }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell :is(.primary, .secondary, button.metric-card, .repo-row, .job-row, input, textarea, select) {
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), background-color .22s, box-shadow .22s, border-color .22s;
+  }
+  .app-shell :is(.primary, .secondary, button.metric-card):enabled:active { transform: scale(.97) }
+  .workspace-view > .page-stack > :nth-child(2) { animation: workspace-rise .4s .045s backwards }
+  .workspace-view > .page-stack > :nth-child(3) { animation: workspace-rise .4s .09s backwards }
+}
+@keyframes workspace-rise {
+  from { opacity: 0; transform: translateY(8px) }
+}
+
+.login-arrival { display: none }
+@media (prefers-reduced-motion: no-preference) {
+  .login-arrival {
+    --land: min(24svh, 260px);
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    isolation: isolate;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 22px;
+    padding-bottom: 10svh;
+    pointer-events: none;
+    background: radial-gradient(ellipse at 50% 78%, #ffe1c6, transparent 55%),
+      linear-gradient(#e2eeff, #fffaf6 68%, #f6cba9);
+    animation: arrival-reveal .9s cubic-bezier(.4,0,.25,1) forwards;
+  }
+  .login-arrival .sun-disc { display: none }
+  /* Finish the dashboard entrance behind the opaque login screen. */
+  .login-arrival ~ .content :is(.workspace-view, .page-stack > *, .sun-disc) {
+    animation-duration: 1ms;
+    animation-delay: 0s;
+  }
+  .arrival-sun {
+    position: relative;
+    width: clamp(64px, 13vmin, 102px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: linear-gradient(#ffde93, #ff8644);
+    color: #132c52;
+    box-shadow: 0 10px 52px #ffad5b66;
+    animation: arrival-pop .42s cubic-bezier(.2,.85,.28,1.08) both;
+  }
+  .arrival-sun::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 2px solid #ffa860;
+    border-radius: inherit;
+    animation: arrival-ripple .5s .19s ease-out both;
+  }
+  .arrival-sun path {
+    stroke-dasharray: 1;
+    animation: arrival-check .24s .15s ease-out both;
+  }
+  .login-arrival p {
+    font-size: clamp(22px, 4vw, 34px);
+    font-weight: 600;
+    letter-spacing: -.045em;
+    color: #102649;
+    animation: workspace-rise .32s .1s backwards;
+  }
+  .login-arrival em { font: italic 1.1em Georgia, serif; color: #284f92 }
+}
+@keyframes arrival-pop {
+  from { opacity: 0; transform: translateY(14px) scale(.8) }
+}
+@keyframes arrival-check { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes arrival-ripple { from { opacity: .8 } to { opacity: 0; transform: scale(1.85) } }
+@keyframes arrival-reveal {
+  0%, 52% { opacity: 1 }
+  100% { opacity: 0 }
+}
