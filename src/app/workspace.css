@@ -160,3 +160,45 @@
   0%, 52% { opacity: 1 }
   100% { opacity: 0 }
 }
+
+.compact-workspace { max-width: 860px; margin-inline: auto; width: 100% }
+.compact-workspace .panel { min-width: 0; padding: 18px }
+.scan-controls, .compact-workspace .resume-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.compact-workspace .resume-controls { align-items: center; justify-content: space-between }
+.compact-workspace .resume-controls select { height: 44px; text-overflow: ellipsis }
+.scan-controls .field { flex: 1; margin: 0 }
+.compact-workspace summary {
+  cursor: pointer;
+  color: #36598e;
+  font-size: 13px;
+  padding: 12px 0;
+}
+.compact-workspace details:last-child:not([open]) { margin-bottom: -8px }
+.compact-list h2 { font-size: 16px; font-weight: 650; margin-bottom: 8px }
+.compact-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.compact-row > :is(strong,div) { flex: 1; min-width: 0 }
+.compact-row > :is(svg,button) { flex: none }
+.compact-row small { display: block; color: #526889; font-size: 12px }
+.compact-row summary { color: #905011; padding-block: 6px }
+.compact-row ul { padding-left: 16px; list-style: disc; font-size: 13px }
+a.compact-row:hover { color: #305da6 }
+@media (max-width: 600px) {
+  .compact-workspace .panel { padding: 14px }
+  .compact-workspace :is(.scan-controls,.resume-controls) { flex-direction: column; align-items: stretch }
+  .compact-workspace .resume-controls select { flex: none }
+  .compact-workspace .compact-row button { width: auto; padding-inline: 12px }
+}
+.compact-workspace .primary:disabled { opacity: .58; box-shadow: none }

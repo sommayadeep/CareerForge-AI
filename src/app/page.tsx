@@ -250,7 +250,7 @@ export default function Home() {
   async function scanGithub() {
     const headers = getWorkspaceHeaders();
     if (!headers) return;
-    setNotice("Scanning repositories...");
+    setNotice("");
     try {
       const res = await fetch("/api/github", {
         method: "POST",
@@ -339,7 +339,7 @@ export default function Home() {
     if (!selectedJob) return;
     const headers = getWorkspaceHeaders();
     if (!headers) return;
-    setNotice("Generating evidence-backed resume...");
+    setNotice("");
     const res = await fetch("/api/resume", {
       method: "POST",
       headers,
@@ -353,7 +353,7 @@ export default function Home() {
     const resume = await res.json();
     setResumes((current) => [resume, ...current]);
     setTab("Resume Studio");
-    setNotice("Resume generated — review before export");
+    setNotice("Resume ready. Preview to download.");
   }
 
   async function exportResume(resumeId: string, format: "pdf" | "tex") {
@@ -625,18 +625,29 @@ export default function Home() {
         )}
 
         {tab === "GitHub Intelligence" && (
-          <div className="page-stack">
-            <div className="panel"><PanelTitle title="Connect GitHub"/><div className="github-form">
-              <Field label="Username" value={githubUser} onChange={setGithubUser}/>
-              <Field label="Personal access token (optional)" value={githubToken} onChange={setGithubToken} secret/>
-              <ActionButton className="primary" action={scanGithub} pending="Scanning…" onError={setNotice}><GitBranch size={17}/> Scan repositories</ActionButton>
-            </div></div>
-            <div className="repo-grid">{repos.map((repo) => <div className="repo-card" key={repo.id}>
-              <div className="repo-card-head"><div className="repo-icon"><GitBranch size={17}/></div><a href={repo.url} target="_blank">{repo.name}</a></div>
-              <p>{repo.description || "No repository description"}</p>
-              <div className="chip-row">{(repo.languages.length ? repo.languages : [repo.language].filter(Boolean) as string[]).slice(0, 5).map((language) => <span key={language}>{language}</span>)}</div>
-            </div>)}</div>
-            {!repos.length && <div className="panel"><EmptyState text="Enter a GitHub username to scan public repositories." /></div>}
+          <div className="page-stack compact-workspace">
+            <div className="panel">
+              <div className="scan-controls">
+                <Field label="GitHub username" value={githubUser} onChange={setGithubUser}/>
+                <ActionButton className="primary" action={scanGithub} pending="Scanning…" onError={setNotice} disabled={!githubUser.trim()}>
+                  <GitBranch size={17}/> Scan repositories
+                </ActionButton>
+              </div>
+              <details open={Boolean(githubToken)}>
+                <summary>{githubToken ? "Access token in use" : "Add access token (optional)"}</summary>
+                <Field label="Personal access token" value={githubToken} onChange={setGithubToken} secret/>
+              </details>
+            </div>
+            <CompactList title="Repositories" limit={5}>
+              {repos.map((repo) => (
+                <a className="compact-row" key={repo.id} href={repo.url} target="_blank" rel="noopener noreferrer">
+                  <GitBranch size={17}/>
+                  <strong>{repo.name}</strong>
+                  <small>{repo.language}</small>
+                  <ChevronRight size={16}/>
+                </a>
+              ))}
+            </CompactList>
           </div>
         )}
 
@@ -721,12 +732,46 @@ export default function Home() {
         )}
 
         {tab === "Resume Studio" && (
-          <div className="page-stack">
-            <div className="panel"><PanelTitle title="Generate a job-specific resume"/>
-              <div className="resume-controls"><select value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}><option value="">Select an opportunity</option>{jobs.map((job) => <option value={job.id} key={job.id}>{job.title} — {job.company}</option>)}</select><ActionButton className="primary" action={generateResume} pending="Generating…" onError={setNotice} disabled={!selectedJob}><Sparkles size={17}/> Generate</ActionButton></div>
+          <div className="page-stack compact-workspace">
+            <div className="panel">
+              {jobs.length ? (
+                <div className="resume-controls">
+                  <select aria-label="Choose a job" value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}>
+                    <option value="">Choose a job</option>
+                    {jobs.map((job) => <option value={job.id} key={job.id}>{job.title} — {job.company}</option>)}
+                  </select>
+                  <ActionButton className="primary" action={generateResume} pending="Generating…" onError={setNotice} disabled={!selectedJob}>
+                    <Sparkles size={17}/> Generate resume
+                  </ActionButton>
+                </div>
+              ) : (
+                <div className="resume-controls">
+                  <p>Save a job to create a tailored resume.</p>
+                  <button className="primary" onClick={() => setTab("Job Discovery")}>Add a job</button>
+                </div>
+              )}
             </div>
-            {resumes.map((resume) => <div className="resume-card panel" key={resume.id}><div><p className="eyebrow">LATEX RESUME VERSION</p><h2>{resume.content.title}</h2><p>{resume.content.summary}</p><div className="chip-row">{resume.content.skills.slice(0, 12).map((skill) => <span key={skill}>{skill}</span>)}</div><small className="missing-copy">{resume.content.projects.length ? `${resume.content.projects.length} job-relevant GitHub projects: ${resume.content.projects.map((project) => project.name).join(" · ")}` : "No job-relevant GitHub projects found in connected repositories."}</small>{resume.content.missingRequirements.length > 0 && <small className="missing-copy">{resume.content.missingRequirements.length} missing or unverified requirements</small>}</div><div className="export-actions"><button className="primary" onClick={() => previewResume(resume)} disabled={Boolean(previewingResumeId)}><ActionIcon name={previewingResumeId === resume.id ? "loading" : "preview"}/>{previewingResumeId === resume.id ? "Preparing..." : "Review & Download"}</button></div></div>)}
-            {!resumes.length && <div className="panel"><EmptyState text="Generate your first job-specific resume." /></div>}
+            <CompactList title="Saved resumes" limit={3}>
+              {resumes.map((resume) => (
+                <div className="compact-row" key={resume.id}>
+                  <div>
+                    <strong>{resume.content.title}</strong>
+                    {!resume.content.projects.length && <small>No matching GitHub projects</small>}
+                    {resume.content.missingRequirements.length > 0 && (
+                      <details>
+                        <summary>Missing or unverified requirements ({resume.content.missingRequirements.length})</summary>
+                        <ul>{resume.content.missingRequirements.map((item, i) => <li key={i}>{item}</li>)}</ul>
+                      </details>
+                    )}
+                  </div>
+                  <button className="secondary" onClick={() => previewResume(resume)} disabled={Boolean(previewingResumeId)}
+                    aria-label={`Preview and download ${resume.content.title}`}>
+                    <ActionIcon name={previewingResumeId === resume.id ? "loading" : "preview"}/>
+                    {previewingResumeId === resume.id ? "Loading…" : "Preview"}
+                  </button>
+                </div>
+              ))}
+            </CompactList>
           </div>
         )}
 
@@ -751,6 +796,22 @@ export default function Home() {
         </section>
       </div>}
     </main>
+  );
+}
+
+function CompactList({ title, limit, children }: { title: string; limit: number; children: React.ReactNode[] }) {
+  if (!children.length) return null;
+  return (
+    <section className="panel compact-list">
+      <h2>{title} ({children.length})</h2>
+      {children.slice(0, limit)}
+      {children.length > limit && (
+        <details>
+          <summary>More {title.toLowerCase()} ({children.length - limit})</summary>
+          {children.slice(limit)}
+        </details>
+      )}
+    </section>
   );
 }
 
