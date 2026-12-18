@@ -444,10 +444,10 @@ export default function Home() {
   }
 
   const nextStep = !profile.skills.length
-    ? { text: "Add your skills or import a resume to start matching roles.", action: "Complete profile", tab: "Career Profile" }
+    ? { text: "Import your existing resume to start tailoring it to job descriptions.", action: "Complete profile", tab: "Career Profile" }
     : !jobs.length
-      ? { text: "Paste a job description to see which skills match.", action: "Add a job", tab: "Job Discovery" }
-      : { text: "Choose a saved role and tailor your resume to its requirements.", action: "Open resume studio", tab: "Resume Studio" };
+      ? { text: "Add a job description to find relevant projects and skills.", action: "Add a job", tab: "Job Discovery" }
+      : { text: "Choose a job and create a focused resume using your verified experience and GitHub projects.", action: "Open resume studio", tab: "Resume Studio" };
 
   return (
     <main className="app-shell" onPointerDown={playTouchIcon}>
@@ -508,21 +508,21 @@ export default function Home() {
         {tab === "Dashboard" && (
           <div className="page-stack">
             <div className="hero-card">
-              <div><p className="eyebrow">YOUR NEXT MOVE</p><h2>{profile.name ? `Welcome back, ${profile.name}.` : "Make your next move."}</h2><p>{nextStep.text}</p></div>
+              <div><p className="eyebrow">READY WHEN YOU ARE</p><h2>{profile.name ? `Welcome back, ${profile.name.split(" ")[0]}.` : "Build a resume for your next role."}</h2><p>{nextStep.text}</p></div>
               <div className="hero-actions"><button className="primary" onClick={() => setTab(nextStep.tab)}>{nextStep.action}<ChevronRight size={17}/></button><button className="secondary" onClick={() => setTab(nextStep.tab === "Job Discovery" ? "GitHub Intelligence" : "Job Discovery")}>{nextStep.tab === "Job Discovery" ? "Review GitHub" : "Manage jobs"}</button></div>
             </div>
             <div className="metric-grid">
               <Metric icon={BriefcaseBusiness} onOpen={() => setTab("Job Discovery")} label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score !== null && m.score >= 70).length} strong matches`} />
-              <Metric icon={GitBranch} onOpen={() => setTab("GitHub Intelligence")} label="Repositories" value={repos.length} detail="Evidence sources" />
+              <Metric icon={GitBranch} onOpen={() => setTab("GitHub Intelligence")} label="Repositories" value={repos.length} detail="Indexed GitHub projects" />
               <Metric icon={ClipboardList} onOpen={() => setTab("Applications")} label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
-              <Metric icon={Sparkles} onOpen={() => setTab("Resume Studio")} label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
+              <Metric icon={Sparkles} onOpen={() => setTab("Resume Studio")} label="Resume versions" value={resumes.length} detail="Tailored resume drafts" />
             </div>
             <div className="two-column">
-              <div className="panel"><PanelTitle title="Priority opportunities" action="View all" onAction={() => setTab("Job Discovery")}/>
+              <div className="panel"><PanelTitle title="Saved job matches" action="View all" onAction={() => setTab("Job Discovery")}/>
                 {jobs.slice(0, 4).map((job) => <JobRow key={job.id} job={job} match={matches[job.id]} onOpen={() => { setSelectedJob(job.id); setTab("Jobs"); }} />)}
                 {!jobs.length && <EmptyState text="Paste a job description to calculate your first match." />}
               </div>
-              <div className="panel"><PanelTitle title="Career evidence" action="Manage" onAction={() => setTab("GitHub Intelligence")}/>
+              <div className="panel"><PanelTitle title="Projects from GitHub" action="Manage" onAction={() => setTab("GitHub Intelligence")}/>
                 {repos.slice(0, 5).map((repo) => <div className="repo-row" key={repo.id}><div className="repo-icon"><GitBranch size={16}/></div><div><strong>{repo.name}</strong><span>{repo.language || "Mixed"} · {repo.stars} stars</span></div><ChevronRight size={16}/></div>)}
                 {!repos.length && <EmptyState text="Connect GitHub to build evidence-backed project entries." />}
               </div>

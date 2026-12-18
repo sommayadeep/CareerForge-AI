@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./professional.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RoleYukti | Career clarity, with strategy",
-  description: "A private career strategy workspace for your next role.",
+  title: "RoleYukti | Job-tailored resumes from your GitHub",
+  description: "Build tailored resumes from job descriptions and relevant GitHub projects.",
   icons: { icon: "/roleyukti-symbol.png" },
 };
 
