@@ -4,6 +4,7 @@ export type ResumeProject = {
   name: string;
   description: string;
   bullets?: string[];
+  skills?: string[];
   evidence?: string[];
   url: string;
   linkLabel?: string;
@@ -128,9 +129,12 @@ export function buildResumeLatex(content: ResumeContent, compact = false) {
 
   const projects = content.projects.map((project) => {
     const bullets = project.bullets?.length ? project.bullets : splitSentences(project.description);
+    const stack = project.skills?.length
+      ? ` \\textbar{} \\textit{${escapeLatex(project.skills.join(", "))}}`
+      : "";
     const label = project.url ? safeHref(project.url, project.linkLabel || "GitHub") : "";
     return [
-      `\\noindent\\textbf{${escapeLatex(project.name)}}\\hfill ${label}\\par`,
+      `\\noindent\\textbf{${escapeLatex(project.name)}}${stack}\\hfill ${label}\\par`,
       itemize(bullets),
     ].filter(Boolean).join("\n");
   }).join("\n");

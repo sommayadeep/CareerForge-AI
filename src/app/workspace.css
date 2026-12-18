@@ -202,3 +202,5 @@ a.compact-row:hover { color: #305da6 }
   .compact-workspace .compact-row button { width: auto; padding-inline: 12px }
 }
 .compact-workspace .primary:disabled { opacity: .58; box-shadow: none }
+.compact-row .resume-projects summary { color: #36598e }
+.resume-projects p { margin: 4px 0 10px; font-size: 13px }

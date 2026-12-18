@@ -24,7 +24,7 @@ type Job = { id: string; title: string; company: string; location: string; workT
 type Match = { jobId: string; score: number | null; matched: string[]; missing: string[]; relevantProjects: string[]; eligibilityFlags: string[]; categoryScores: { label: string; score: number | null }[] };
 type Repo = { id: number; name: string; description: string; language: string | null; languages: string[]; stars: number; url: string; topics: string[] };
 type Application = { id: string; jobId: string; status: string; notes: string; resumeVersion: string | null };
-type Resume = { id: string; jobId: string; content: { title: string; summary: string; skills: string[]; missingRequirements: string[]; projects: { name: string; description: string; url: string }[] }; createdAt: string };
+type Resume = { id: string; jobId: string; content: { title: string; summary: string; skills: string[]; missingRequirements: string[]; projects: { name: string; skills?: string[]; description: string; url: string }[] }; createdAt: string };
 
 const emptyProfile: Profile = {
   name: "", email: "", phone: "", location: "", headline: "", summary: "", education: "",
@@ -756,7 +756,17 @@ export default function Home() {
                 <div className="compact-row" key={resume.id}>
                   <div>
                     <strong>{resume.content.title}</strong>
-                    {!resume.content.projects.length && <small>No matching GitHub projects</small>}
+                    {resume.content.projects.length ? (
+                      <details className="resume-projects">
+                        <summary>Projects and skills ({resume.content.projects.length})</summary>
+                        {resume.content.projects.map((project) => (
+                          <p key={project.url}>
+                            <strong>{project.name}</strong>
+                            <small>{project.skills?.join(", ")}</small>
+                          </p>
+                        ))}
+                      </details>
+                    ) : <small>No matching GitHub projects</small>}
                     {resume.content.missingRequirements.length > 0 && (
                       <details>
                         <summary>Missing or unverified requirements ({resume.content.missingRequirements.length})</summary>

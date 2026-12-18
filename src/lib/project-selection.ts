@@ -1,11 +1,8 @@
 import type { Job, Repository } from "./store";
 
 type Candidate = {
-  name: string;
-  description: string;
+  repo: Repository;
   bullets: string[];
-  url: string;
-  linkLabel: string;
   score: number;
 };
 
@@ -21,7 +18,7 @@ const stopWords = new Set([
   "have", "into", "its", "job", "more", "project", "projects", "role", "that", "the",
   "their", "this", "using", "with", "work", "working", "years",
 ]);
-const genericJobTerms = new Set(["engineer", "engineering", "developer", "development", "software", "senior", "junior"]);
+const genericJobTerms = new Set(["engineer", "engineering", "developer", "development", "software", "senior", "junior", "intern", "internship", "sde", "swe"]);
 const skillAliases: Record<string, string[]> = {
   "machine learning": [
     "machine learning", "machine-learning", "ml", "classification", "regression",
@@ -67,11 +64,65 @@ function matchesSkill(text: string, skill: string) {
   return aliases.some((alias) => requirementHit(text, alias));
 }
 
+const stackTerms = [
+  "TypeScript", "JavaScript", "Python", "Java", "C++", "C#", "Rust", "SQL",
+  "Next.js", "React", "FastAPI", "Node.js", "Express", "Django", "Flask", "Spring",
+  "PostgreSQL", "SQLite", "MongoDB", "Redis", "Prisma", "Supabase", "Docker",
+  "Kubernetes", "AWS", "Tailwind", "Leaflet", "Razorpay", "Swing", "JDBC",
+  "GraphQL", "REST APIs", "PyTorch", "TensorFlow", "Scikit-learn",
+];
+
+// Use only this project's evidence. A job requirement or profile skill alone
+// does not establish that the technology was used in this repository.
+function projectSkills(repo: Repository, job: Job) {
+  const text = [repo.description, ...repo.bullets, ...repo.topics].join(" ");
+  const languages = [...new Set([repo.language, ...repo.languages].filter((v): v is string => Boolean(v)))];
+  const detected = stackTerms.filter((term) => requirementHit(text, term));
+  if (/\bC(?![+#])\b/.test(text)) detected.push("C");
+  const skills = [...new Set([...detected, ...languages])];
+  const priorities = new Set([...job.mandatory, ...job.requirements, ...job.preferred].map((s) => s.toLowerCase()));
+  return skills.sort((a, b) => Number(priorities.has(b.toLowerCase())) - Number(priorities.has(a.toLowerCase()))).slice(0, 5);
+}
+
 function getProjectBullets(repo: Repository) {
+  const saved = repo.bullets.map((line) => line.trim()).filter(Boolean);
+  if (saved.length) return saved.slice(0, 3);
   const verified = verifiedProjectBullets[repo.name.toLowerCase()];
-  if (verified) return verified;
-  const sentences = repo.description.trim().split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean);
-  return sentences.length >= 3 ? sentences.slice(0, 3) : undefined;
+  if (Array.isArray(verified)) return verified;
+  const description = repo.description.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, "").trim();
+  if (description) return description.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).slice(0, 2);
+
+  // Sparse GitHub records can still document a stack without implying features.
+  const languages = [...new Set([repo.language, ...repo.languages].filter(Boolean))];
+  if (languages.length) return [];
+  if (repo.topics.length) return [`Topics: ${repo.topics.slice(0, 5).join(", ")}`];
+  return undefined;
+}
+
+// Related domains count toward project relevance only, never skill verification.
+const projectDomains = [
+  { weight: 12, pattern: /\b(mobility|transportation|transit|ride hailing|ridesharing|fleet|car rental|flight management|flight tracking|route planning)\b/g },
+  { weight: 4, pattern: /\b(backend|back end|full stack|apis?|fastapi|microservices?|server side|node\.js|postgresql|database|prisma|authentication|checkout|payments?|razorpay|supabase)\b/g },
+  { weight: 7, pattern: /\b(systems programming|operating systems? simulator|kernel|cpu scheduling|memory (allocation|management)|concurrency|synchronization|distributed systems?|infrastructure|multithreading|paging)\b/g },
+  { weight: 4, pattern: /\b(real time|live tracking|websockets?|streaming|position updates)\b/g },
+];
+
+function contextScore(jobText: string, evidence: string) {
+  const normalize = (text: string) => text.toLowerCase().replace(/[-_]+/g, " ");
+  const role = normalize(jobText);
+  const project = normalize(evidence);
+  const softwareRole = /\b(sde|swe|software (engineer|developer|development)|backend engineer)\b/.test(role);
+  let score = 0;
+  for (const { pattern, weight } of projectDomains) {
+    const signals = new Set(project.match(pattern));
+    if (!signals.size) continue;
+    // A specific domain match outranks generic stack overlap. Cap the bonus
+    // for distinct supporting details so long descriptions cannot dominate.
+    const depth = Math.min(4, signals.size - 1);
+    if (role.match(pattern)) score += weight + depth * 2;
+    else if (softwareRole) score += 1 + depth;
+  }
+  return score;
 }
 
 function normalizedText(value: string) {
@@ -108,7 +159,7 @@ function scoreRepository(repo: Repository, job: Job) {
   const bullets = getProjectBullets(repo);
   if (!bullets) return undefined;
   const searchText = [
-    repo.name, repo.description, repo.language, ...repo.languages, ...repo.topics,
+    repo.name, repo.description, repo.language, ...repo.languages, ...repo.topics, ...repo.bullets,
   ].filter(Boolean).join(" ");
   const skills = Array.from(new Set([
     ...job.requirements,
@@ -130,32 +181,27 @@ function scoreRepository(repo: Repository, job: Job) {
   const titleTerms = new Set(words(job.title).filter((word) => !genericJobTerms.has(word)));
   const domainHits = new Set(words(searchText).filter((word) => titleTerms.has(word))).size;
 
-  if (skillScore === 0 && tradingScore === 0 && forecastingScore === 0 && domainHits === 0) return undefined;
-  return {
-    name: repo.name,
-    description: repo.description,
-    bullets,
-    url: repo.url,
-    linkLabel: "GitHub",
-    score: tradingScore + forecastingScore + skillScore + domainHits * 2,
-  };
+  const score = tradingScore + forecastingScore + skillScore + domainHits * 2 + contextScore(jobText, searchText);
+  if (!score) return undefined;
+  return { repo, bullets, score };
 }
 
 export function selectResumeProjects(repositories: Repository[], job: Job, limit = 4, jobs: Job[] = [job]) {
   const selectionJob = canonicalizeJob(job, jobs);
   const candidates: Candidate[] = repositories
-    .filter((repo) => repo.url && repo.description.trim().length >= 20)
+    .filter((repo) => repo.url)
     .map((repo) => scoreRepository(repo, selectionJob))
     .filter((candidate): candidate is Candidate => candidate !== undefined);
 
   return candidates
-    .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name) || left.url.localeCompare(right.url))
+    .sort((left, right) => right.score - left.score || left.repo.name.localeCompare(right.repo.name) || left.repo.url.localeCompare(right.repo.url))
     .slice(0, limit)
-    .map((candidate) => ({
-      name: candidate.name,
-      description: candidate.description,
-      bullets: candidate.bullets,
-      url: candidate.url,
-      linkLabel: candidate.linkLabel,
+    .map(({ repo, bullets }) => ({
+      name: repo.name,
+      description: repo.description,
+      skills: projectSkills(repo, selectionJob),
+      bullets,
+      url: repo.url,
+      linkLabel: "GitHub",
     }));
 }

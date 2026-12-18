@@ -1,3 +1,4 @@
+import { selectResumeProjects } from "./project-selection";
 import type { CareerProfile, Job, Match, Repository } from "./store";
 import { isPreferredSkillMention, matchesSkill } from "./skill-matcher";
 
@@ -129,12 +130,7 @@ export function calculateMatch(profile: CareerProfile, repositories: Repository[
     ) / assessedWeight)
     : null;
 
-  const relevantProjects = repositories
-    .filter((repository, index) =>
-      requirements.some((requirement) => matchesSkill(repositoryEvidenceByRepo[index], requirement))
-    )
-    .slice(0, 5)
-    .map((repository) => repository.name);
+  const relevantProjects = selectResumeProjects(repositories, job).map((project) => project.name);
   const eligibilityFlags = job.mandatory
     .filter((requirement) => missing.includes(requirement))
     .map((requirement) => `Mandatory requirement not found or not verified: ${requirement}`);
