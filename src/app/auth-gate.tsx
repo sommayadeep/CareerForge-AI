@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/browser";
 
-export function AuthGate({ configured }: { configured: boolean }) {
+export function AuthGate({ configured, checking }: { configured: boolean; checking: boolean }) {
   const [error, setError] = useState(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).has("auth_error")
       ? "Google sign-in could not be completed. Check the provider settings and try again."
@@ -70,15 +70,15 @@ export function AuthGate({ configured }: { configured: boolean }) {
           <h1>{configured ? "Welcome to RoleYukti" : "Accounts are not configured"}</h1>
           <p className="auth-description">
             {configured
-              ? "Use your Google account to open your workspace."
+              ? "Sign in with Google to build a tailored PDF resume and track your job applications."
               : "The site administrator must configure Supabase before users can sign in."}
           </p>
           {!configured ? (
             <div className="auth-message auth-error">Sign-in is unavailable until the server’s Supabase URL and public key are configured.</div>
           ) : (
             <>
-              {error && <p className="auth-message auth-error" role="alert">{error}</p>}
-              <button className="google-auth-button" type="button" onClick={signInWithGoogle} disabled={busy}>
+              {!checking && error && <p className="auth-message auth-error" role="alert">{error}</p>}
+              <button className="google-auth-button" type="button" onClick={signInWithGoogle} disabled={busy || checking} aria-busy={checking || busy}>
                 <span className="google-g" aria-hidden="true">G</span>
                 {busy ? "Connecting to Google..." : "Continue with Google"}
               </button>

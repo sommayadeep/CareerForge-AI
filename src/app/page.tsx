@@ -431,11 +431,8 @@ export default function Home() {
     ["Job Discovery", BriefcaseBusiness, "Jobs"], ["Resume Studio", Sparkles, "Studio"], ["Applications", ClipboardList, "Tracker"],
   ] as const;
   const navigation = useGlassNavigation((index) => setTab(nav[index][0]));
-  if (authStatus === "loading") {
-    return <main className="auth-page"><p className="auth-loading">Loading your private workspace...</p></main>;
-  }
-  if (authStatus === "signed-out") {
-    return <AuthGate configured={isSupabaseConfigured()} />;
+  if (authStatus !== "signed-in") {
+    return <AuthGate configured={isSupabaseConfigured()} checking={authStatus === "loading"} />;
   }
 
   const nextStep = !profile.skills.length
