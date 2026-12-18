@@ -83,16 +83,14 @@ button,a { cursor:pointer; }
 .upload-button:hover::before,.upload-button:focus-within::before,.upload-button.is-dragging::before,.upload-button.is-uploading::before{transform:scaleX(1)}
 .upload-button-icon{position:relative;z-index:2;display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:#edf6f0;color:#168653;transition:background .24s ease,color .24s ease,transform .24s ease}
 .upload-button:hover .upload-button-icon,.upload-button:focus-within .upload-button-icon,.upload-button.is-dragging .upload-button-icon,.upload-button.is-uploading .upload-button-icon{background:rgba(255,255,255,.2);color:#fff}
-.upload-button:hover .upload-button-icon svg,.upload-button.is-dragging .upload-button-icon svg{animation:upload-cloud-float .65s ease-in-out infinite alternate}
 .upload-button-text{position:relative;z-index:2;white-space:nowrap}
 .upload-button input{position:absolute;z-index:3;inset:0;display:block;width:100%;height:100%;opacity:0;cursor:pointer}
 .upload-button:focus-within{outline:3px solid #bce2cc;outline-offset:3px}
 .upload-button.is-uploading{cursor:wait}
 .upload-button.is-uploading::after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 25%,rgba(255,255,255,.32) 50%,transparent 75%);transform:translateX(-100%);animation:upload-shimmer 1.15s ease-in-out infinite}
 .upload-button.is-uploading input{cursor:wait}
-@keyframes upload-cloud-float{to{transform:translateY(-3px)}}
 @keyframes upload-shimmer{to{transform:translateX(100%)}}
-@media(prefers-reduced-motion:reduce){.upload-button,.upload-button::before,.upload-button-icon{transition:none}.upload-button:hover .upload-button-icon svg,.upload-button.is-dragging .upload-button-icon svg,.upload-button.is-uploading::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.upload-button,.upload-button::before,.upload-button-icon{transition:none}.upload-button.is-uploading::after{animation:none}}
 
 button:focus-visible,
 a:focus-visible,
@@ -431,3 +429,150 @@ select:focus-visible {
     transform: none;
   }
 }
+
+/* RoleYukti workspace */
+:root {
+  --ink: #102649;
+  --muted: #566882;
+  --line: #dce4ef;
+  --cream: #f3f6fb;
+  --accent: #ff792d;
+  --depth: 0 6px 22px #122f5808;
+}
+body { overflow-wrap: anywhere; }
+.content { width: 100%; max-width: 1500px; margin-inline: auto; }
+.sidebar { height: 100dvh; overflow-y: auto; }
+.short-label { display:none }
+.sidebar nav button { color:var(--muted); height:46px; font-weight:500 }
+.sidebar nav button.nav-active, .primary { background:var(--ink); color:white }
+.nav-active svg { color:#ff984e }
+.sidebar nav button:hover:not(.nav-active), .job-row:hover { background:#f2f6fd }
+.eyebrow, .panel-title button, .auth-card>.eyebrow { color:#405d8a }
+.topbar h1, .auth-card h1, .panel-title h3, .metric-card strong { font-weight:650; letter-spacing:-.035em }
+.topbar h1 { font-size:clamp(23px,2.2vw,32px) }
+.panel, .metric-card, .repo-card { border-radius:18px; box-shadow:var(--depth) }
+.panel-title { height:auto; min-height:38px; gap:10px }
+.panel-title h3 { font-size:16px }
+.panel-title button { font-size:12px; flex:none; min-height:28px }
+.primary, .secondary { min-height:44px; height:auto; border-radius:12px; font-size:13px }
+.primary:hover { background:#234477 }
+.secondary { color:var(--ink); border-color:var(--line) }
+.hero-card, .auth-story {
+  isolation:isolate;
+  background: radial-gradient(ellipse at 100% 120%,#486eb8,transparent 62%),linear-gradient(115deg,#091c3d,#17376a);
+  border-radius:22px;
+}
+.hero-card { gap:24px; padding:clamp(24px,3vw,48px); min-height:224px }
+.hero-card::after, .auth-story::after {
+  z-index:-1; width:460px; height:460px; top:auto; bottom:-340px; right:-85px;
+  border:1px solid #ffffff66;
+  box-shadow:0 0 0 30px #ffffff09,0 0 0 64px #ffffff09,0 0 0 102px #ffffff09;
+}
+.auth-story::before, .hero-card::before {
+  content:""; position:absolute; z-index:-1; right:64px; bottom:96px;
+  width:72px; height:72px; border-radius:50%;
+  background:linear-gradient(#ffdba3,#ff7827); box-shadow:0 0 70px #ff823a85;
+}
+.hero-card::before { right:33%; bottom:-42px; width:86px; height:86px }
+.hero-card .eyebrow, .auth-story-copy .eyebrow { color:#ffae73 }
+.hero-card h2 { font-size:clamp(30px,3.3vw,50px); line-height:1.12; letter-spacing:-.035em }
+.hero-card p:last-child, .auth-story-copy>p:last-child { color:#d8e5fa; font-size:15px }
+.hero-actions { flex:none }
+.hero-card .primary { background:#ff984e; color:#101f38 }
+.hero-card .primary:hover { background:#ffb477 }
+.hero-card .secondary { background:#10264999 }
+.metric-card { text-align:left; position:relative; color:var(--ink); min-width:0 }
+.metric-card svg { color:#335eb4; margin-bottom:12px }
+.metric-card:nth-child(even) svg { color:#c7520d }
+.metric-card strong { font-size:32px; line-height:1.2 }
+.metric-card span, .field, .repo-card p, .resume-card p, .job-row strong, .repo-row strong, .empty-state p, .application-row strong { font-size:13px }
+.metric-card small, .field-hint, .auth-google-note, .job-row span, .repo-row span, .application-row span, .match-category, .fact, .eligibility { color:var(--muted); font-size:12px }
+.field, .field input, .field textarea, .resume-controls select, .github-form, .field-grid, .page-stack, .export-actions { min-width:0 }
+.field input, .field textarea, .resume-controls select, .application-row select {
+  background:#f8faff; border-color:var(--line); min-height:46px; font-size:14px; font-weight:400
+}
+.field input:focus, .field textarea:focus, select:focus-visible { border-color:#507bce; box-shadow:0 0 0 3px #dbe8ff }
+.export-actions { flex-wrap:wrap }
+.resume-card { gap:16px }
+.notice { position:fixed; z-index:40; bottom:24px; right:24px; box-shadow:0 8px 40px #14274626 }
+.auth-page { min-height:100dvh; background:radial-gradient(ellipse at bottom right,#ffe8d7,transparent 46%),#eef3fc }
+.auth-shell { width:min(1060px,100%); border-radius:28px; box-shadow:0 32px 90px #1427461c }
+.auth-story { padding:clamp(32px,4vw,60px); border-radius:0 }
+.auth-story-copy { max-width:410px; padding:12px 0 95px }
+.auth-story-copy h2 { font-size:clamp(40px,4.7vw,66px); letter-spacing:-.045em; line-height:1.04; text-wrap:balance }
+.auth-story-copy em { color:#ffac71 }
+.auth-story-note { max-width:230px }
+.auth-story-brand { width:230px; max-width:100%; padding:0; box-shadow:none; margin-bottom:48px }
+.auth-card { width:100%; max-width:510px; margin:auto }
+.auth-card h1 { line-height:1.15; margin:12px 0 }
+.auth-description { font-size:15px; margin-bottom:26px }
+.google-auth-button { min-height:54px; font-size:15px; border-radius:14px; border-color:#becce1; box-shadow:var(--depth) }
+.google-auth-button:hover:not(:disabled) { border-color:#6b8abf; background:#f4f8ff }
+.auth-loading::before { content:""; display:block; margin:0 auto 16px; width:32px; height:32px; border:3px solid #ccd8eb; border-top-color:var(--accent); border-radius:50% }
+
+@media(max-width:1050px) {
+  .hero-card { flex-direction:column; align-items:stretch }
+  .hero-actions { flex-direction:row; flex-wrap:wrap }
+  .hero-card::before { right:4%; bottom:-48px }
+  .repo-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .form-layout { grid-template-columns:minmax(0,1fr) }
+}
+@media(min-width:601px) and (max-width:900px) {
+  .app-shell { grid-template-columns:84px minmax(0,1fr) }
+  .sidebar { padding:16px 6px }
+  .sidebar nav button, .sidebar nav button:not(.nav-active) { flex-direction:column; justify-content:center; gap:4px; height:62px; font-size:11px }
+  .local-status { display:none }
+  .account-email { max-width:120px }
+}
+@media(max-width:900px) {
+  .sidebar nav button .nav-label { display:none }
+  .short-label { display:inline }
+  .field input, .field textarea, .resume-controls select, .application-row select { font-size:16px }
+}
+@media(max-width:760px) {
+  .auth-shell { min-height:auto; grid-template-columns:minmax(0,1fr) }
+  .auth-story { padding:28px }
+  .auth-story-copy { padding:0; max-width:85% }
+  .auth-story-copy h2 { font-size:clamp(30px,8vw,42px) }
+  .auth-story-copy>p:last-child { font-size:13px }
+  .auth-story::before { width:44px; height:44px; right:16px; bottom:40px }
+  .auth-story::after { right:-210px; bottom:-380px }
+  .auth-story-brand { width:176px; margin-bottom:22px }
+  .auth-card h1 { font-size:25px }
+  .auth-page { padding:14px }
+  .auth-description { font-size:14px; margin-bottom:16px }
+}
+@media(max-width:600px) {
+  .sidebar { height:auto; box-shadow:0 -6px 24px #1125440c }
+  .sidebar nav button, .sidebar nav button:not(.nav-active) { font-size:10px; height:54px; padding-inline:0 }
+  .repo-grid { grid-template-columns:minmax(0,1fr) }
+  .hero-card { min-height:0; padding:20px; gap:16px }
+  .hero-card p:last-child { font-size:14px }
+  .hero-actions button { flex:1 1 128px; padding:8px; font-size:12px }
+  .hero-card::before { display:none }
+  .notice { bottom:calc(80px + env(safe-area-inset-bottom)); inset-inline:14px; width:auto }
+  .topbar { gap:6px }
+  .sign-out { min-height:40px; font-size:12px }
+  .resume-controls { flex-direction:column }
+  .resume-controls select { width:100% }
+  .metric-card strong { font-size:26px }
+  .metric-card svg { margin:0 0 6px }
+  .panel-title button { min-height:36px }
+}
+@media(max-width:380px) {
+  .metric-card svg { display:none }
+  .auth-story, .auth-card { padding:20px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  button, .field input, .field textarea { transition:background-color .18s, color .18s, border-color .18s, box-shadow .18s, transform .18s }
+  button:active:not(:disabled) { transform:scale(.98) }
+  .content > :not(.topbar), .auth-shell, .notice { animation:enter-workspace .32s cubic-bezier(.2,.75,.3,1) }
+  .auth-story::before { animation:sunrise 1s ease-out }
+  .auth-loading::before { animation:loading-spin .8s linear infinite }
+  @media(hover:hover) {
+    .metric-card:hover, .google-auth-button:hover, .hero-actions button:hover { transform:translateY(-3px); box-shadow:0 10px 26px #14274617 }
+  }
+}
+@keyframes enter-workspace { from { opacity:0; transform:translateY(8px) } }
+@keyframes sunrise { from { opacity:0; transform:translateY(35px) } }
+@keyframes loading-spin { to { transform:rotate(360deg) } }

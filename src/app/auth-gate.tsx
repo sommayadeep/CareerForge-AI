@@ -45,6 +45,17 @@ export function AuthGate({ configured }: { configured: boolean }) {
     <main className="auth-page">
       <div className="auth-shell">
         <aside className="auth-story">
+          <div className="auth-story-copy">
+            <p className="eyebrow">YOUR CAREER WORKSPACE</p>
+            <h2>Your work, <em>tailored</em> to the role.</h2>
+            <p>Match your skills to a job, highlight relevant GitHub projects and build a one-page resume.</p>
+          </div>
+          <div className="auth-story-note">
+            <span className="status-dot" />
+            <div><strong>Private by account</strong><span>Your career data stays in your workspace.</span></div>
+          </div>
+        </aside>
+        <section className="auth-card">
           <div className="auth-story-brand">
             <Image
               src="/roleyukti-logo.png"
@@ -55,22 +66,11 @@ export function AuthGate({ configured }: { configured: boolean }) {
               priority
             />
           </div>
-          <div className="auth-story-copy">
-            <p className="eyebrow">CAREER STRATEGY, MADE PERSONAL</p>
-            <h2>Make your next move with clarity.</h2>
-            <p>Bring your experience, projects, and opportunities together in one thoughtful workspace.</p>
-          </div>
-          <div className="auth-story-note">
-            <span className="status-dot" />
-            <div><strong>Private by account</strong><span>Your career data stays in your workspace.</span></div>
-          </div>
-        </aside>
-        <section className="auth-card">
-          <p className="eyebrow">{configured ? "GOOGLE SECURE SIGN-IN" : "SETUP REQUIRED"}</p>
+          <p className="eyebrow">{configured ? "SIGN IN" : "SETUP REQUIRED"}</p>
           <h1>{configured ? "Welcome to RoleYukti" : "Accounts are not configured"}</h1>
           <p className="auth-description">
             {configured
-              ? "Create your private workspace or return to it using your Google account."
+              ? "Use your Google account to open your workspace."
               : "The site administrator must configure Supabase before users can sign in."}
           </p>
           {!configured ? (

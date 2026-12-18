@@ -1,0 +1,66 @@
+/* Adapted from https://github.com/Avijit07x/animateicons/tree/main/icons/lucide
+   Copyright (c) 2025 Avijit Dey. MIT license in public/animateicons-LICENSE.txt.
+   Child selectors follow the SVG shapes emitted by lucide-react. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-shell :is(button, .upload-button) .lucide {
+    flex-shrink: 0;
+    overflow: visible;
+  }
+  .app-shell .lucide > * {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .app-shell { --icon-state: none; }
+  @media (any-hover: hover) {
+    .app-shell :is(button:enabled, .upload-button):hover { --icon-state: initial; }
+  }
+  .app-shell :is(button:focus-visible, .upload-button:focus-within, [data-icon-tap],
+                 .is-dragging, .is-uploading, .notice) { --icon-state: initial; }
+
+  /* The initial value selects each shape’s fallback keyframes on interaction. */
+  .app-shell :is(button, .upload-button) {
+    & .lucide-layout-dashboard rect {
+      animation: var(--icon-state, tile-pop) 510ms ease-in-out;
+    }
+    & .lucide-layout-dashboard rect:nth-child(2) { animation-delay: 48ms; }
+    & .lucide-layout-dashboard rect:nth-child(3) { animation-delay: 96ms; }
+    & .lucide-layout-dashboard rect:nth-child(4) { animation-delay: 144ms; }
+    & .lucide-circle-user-round circle:last-child,
+    & .lucide-circle-check circle { animation: var(--icon-state, ring-pop) .6s ease; }
+    & .lucide-circle-user-round circle:first-of-type,
+    & .lucide-git-branch circle,
+    & .lucide-cloud-upload path:not(:nth-child(2)) {
+      animation: var(--icon-state, node-lift) .6s ease;
+    }
+    & .lucide-git-branch circle:first-of-type { animation-delay: .12s; }
+    & .lucide-briefcase-business { animation: var(--icon-state, case-swing) .7s ease; }
+    & .lucide-sparkles path:first-child { animation: var(--icon-state, star-turn) .8s ease; }
+    & .lucide-sparkles path:not(:first-child) { animation: var(--icon-state, star-cross) .6s ease .12s; }
+    & .lucide-sparkles circle { animation: var(--icon-state, star-dot) .5s ease .25s; }
+    & .lucide-clipboard-list path:is(:nth-child(3), :nth-child(4)) {
+      transform-origin: left;
+      animation: var(--icon-state, list-row) .5s ease .05s;
+    }
+    & .lucide-clipboard-list path:nth-child(4) { animation-delay: .2s; }
+    & .lucide-clipboard-list path:nth-child(n+5) { animation: var(--icon-state, list-dot) .4s ease; }
+    & .lucide-clipboard-list path:nth-child(6) { animation-delay: .15s; }
+    & .lucide-chevron-right { animation: var(--icon-state, point-right) .6s ease; }
+    & .lucide-download path { animation: var(--icon-state, arrow-drop) .8s ease; }
+    & .lucide-download path:nth-child(2) { animation-name: var(--icon-state, tray-dip); }
+    & .lucide-circle-check path { animation: var(--icon-state, check-mark) .45s ease .15s; }
+  }
+}
+@keyframes tile-pop { 35% { transform:scale(.78) } 75% { transform:scale(1.1) } }
+@keyframes ring-pop { 35% { transform:scale(1.1) } 70% { transform:scale(.96) } }
+@keyframes node-lift { 35% { transform:translateY(-1.8px) } 70% { transform:translateY(.5px) } }
+@keyframes case-swing { 35% { transform:translateY(-1px) rotate(-5deg) } 70% { transform:rotate(4deg) } }
+@keyframes star-turn { 35% { transform:rotate(14deg) scale(1.1) } 70% { transform:rotate(-8deg) scale(.95) } }
+@keyframes star-cross { 50% { transform:rotate(45deg) scale(1.3) } }
+@keyframes star-dot { 35% { transform:scale(1.4) } 70% { transform:scale(.9) } }
+@keyframes list-row { 35% { transform:scaleX(.5) } 70% { transform:scaleX(1.1) } }
+@keyframes list-dot { 50% { transform:scale(1.6) } }
+@keyframes point-right { 40% { transform:translateX(2.5px) } 75% { transform:translateX(-.625px) } }
+@keyframes arrow-drop { 40% { transform:translateY(4px); opacity:0 } 50% { transform:translateY(-4px); opacity:0 } }
+@keyframes tray-dip { 75% { transform:none } 90% { transform:translateY(1px) } }
+@keyframes check-mark { from { opacity:0; transform:scale(.8) } 60% { transform:scale(1.12) } }

@@ -1,7 +1,24 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  async redirects() {
+    return [
+      {
+        source: "/",
+        has: [{ type: "host", value: "careerforge-ai(?:-[a-z0-9-]+)?[.]vercel[.]app" }],
+        destination: "https://roleyukti.vercel.app/",
+        permanent: false,
+      },
+      // Supabase can return a code to the Site URL when the callback isn't allowed.
+      // Exchange it on the origin that holds the sign-in verifier cookie.
+      {
+        source: "/",
+        has: [{ type: "query", key: "code", value: "[a-fA-F0-9-]{36}" }],
+        destination: "/auth/callback",
+        permanent: false,
+      },
+    ];
+  },
   serverExternalPackages: ["glyphtex-engine"],
   outputFileTracingIncludes: {
     "/api/profile/upload": [

@@ -1,10 +1,11 @@
 "use client";
 
+import "./icon-motion.css";
 import Image from "next/image";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound, Download,
-  GitBranch, LayoutDashboard, Link2, Plus, Sparkles, UploadCloud, X
+  GitBranch, LayoutDashboard, ClipboardList, Plus, Sparkles, UploadCloud, X
 } from "lucide-react";
 import { AuthGate } from "@/app/auth-gate";
 import { createClient as createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/browser";
@@ -57,6 +58,15 @@ async function responseError(response: Response, fallback: string) {
   } catch {
     return mutationError(response.status, undefined, fallback);
   }
+}
+
+// Keep a short tap playing after the finger lifts, including on hybrid devices.
+function playTouchIcon(event: React.PointerEvent<HTMLElement>) {
+  if (event.pointerType === "mouse" || !(event.target instanceof Element)) return;
+  const control = event.target.closest("button, .upload-button");
+  if (!control || control.hasAttribute("data-icon-tap")) return;
+  control.setAttribute("data-icon-tap", "");
+  window.setTimeout(() => control.removeAttribute("data-icon-tap"), 900);
 }
 
 export default function Home() {
@@ -414,9 +424,14 @@ export default function Home() {
     await refresh();
   }
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tab]);
+
+  const activeTab = tab === "Jobs" ? "Job Discovery" : tab;
   const nav = [
-    ["Dashboard", LayoutDashboard], ["Career Profile", CircleUserRound], ["GitHub Intelligence", GitBranch],
-    ["Job Discovery", BriefcaseBusiness], ["Resume Studio", Sparkles], ["Applications", Link2],
+    ["Dashboard", LayoutDashboard, "Home"], ["Career Profile", CircleUserRound, "Profile"], ["GitHub Intelligence", GitBranch, "GitHub"],
+    ["Job Discovery", BriefcaseBusiness, "Jobs"], ["Resume Studio", Sparkles, "Studio"], ["Applications", ClipboardList, "Tracker"],
   ] as const;
   if (authStatus === "loading") {
     return <main className="auth-page"><p className="auth-loading">Loading your private workspace...</p></main>;
@@ -425,8 +440,14 @@ export default function Home() {
     return <AuthGate configured={isSupabaseConfigured()} />;
   }
 
+  const nextStep = !profile.skills.length
+    ? { text: "Add your skills or import a resume to start matching roles.", action: "Complete profile", tab: "Career Profile" }
+    : !jobs.length
+      ? { text: "Paste a job description to see which skills match.", action: "Add a job", tab: "Job Discovery" }
+      : { text: "Choose a saved role and tailor your resume to its requirements.", action: "Open resume studio", tab: "Resume Studio" };
+
   return (
-    <main className="app-shell">
+    <main className="app-shell" onPointerDown={playTouchIcon}>
       <aside className="sidebar">
         <div className="brand">
           <Image
@@ -440,26 +461,26 @@ export default function Home() {
           />
           <Image className="brand-symbol" src="/roleyukti-symbol.png" alt="" width={128} height={128} unoptimized />
         </div>
-        <nav aria-label="Main navigation">{nav.map(([label, Icon]) => (
+        <nav aria-label="Main navigation">{nav.map(([label, Icon, short]) => (
           <button
             key={label}
-            className={tab === label ? "nav-active" : ""}
+            className={activeTab === label ? "nav-active" : ""}
             onClick={() => setTab(label)}
             aria-label={label}
-            aria-current={tab === label ? "page" : undefined}
+            aria-current={activeTab === label ? "page" : undefined}
           >
             <Icon size={18} aria-hidden="true" />
-            <span className="nav-label">{label}</span>
+            <span className="nav-label">{label}</span><span className="short-label">{short}</span>
           </button>
         ))}</nav>
         <div className="local-status"><span className="status-dot"/><div><strong>Private workspace</strong><span>Account-scoped data</span></div></div>
       </aside>
 
-      <section className="content">
+      <section className="content" key={tab}>
         <header className="topbar">
           <div><p className="eyebrow">ROLEYUKTI · CAREER STRATEGY</p><h1>{tab}</h1></div>
           <div className="account-actions">
-            {notice && <button className="notice" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
+            {notice && <button key={notice} className="notice" aria-live="polite" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
             <span className="account-email">{authEmail}</span>
             <button className="secondary sign-out" onClick={signOut}>Sign out</button>
           </div>
@@ -468,14 +489,14 @@ export default function Home() {
         {tab === "Dashboard" && (
           <div className="page-stack">
             <div className="hero-card">
-              <div><p className="eyebrow">YOUR NEXT MOVE</p><h2>{profile.name ? `Welcome back, ${profile.name}.` : "Make your next move."}</h2><p>Turn verified experience into a clear strategy for your next role.</p></div>
-              <div className="hero-actions"><button className="primary" onClick={() => setTab("Career Profile")}><Plus size={17}/> Complete profile</button><button className="secondary" onClick={() => setTab("Job Discovery")}>Add an opportunity</button></div>
+              <div><p className="eyebrow">YOUR NEXT MOVE</p><h2>{profile.name ? `Welcome back, ${profile.name}.` : "Make your next move."}</h2><p>{nextStep.text}</p></div>
+              <div className="hero-actions"><button className="primary" onClick={() => setTab(nextStep.tab)}>{nextStep.action}<ChevronRight size={17}/></button><button className="secondary" onClick={() => setTab(nextStep.tab === "Job Discovery" ? "GitHub Intelligence" : "Job Discovery")}>{nextStep.tab === "Job Discovery" ? "Review GitHub" : "Manage jobs"}</button></div>
             </div>
             <div className="metric-grid">
-              <Metric label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score !== null && m.score >= 70).length} strong matches`} />
-              <Metric label="Repositories" value={repos.length} detail="Evidence sources" />
-              <Metric label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
-              <Metric label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
+              <Metric icon={BriefcaseBusiness} onOpen={() => setTab("Job Discovery")} label="Opportunities" value={jobs.length} detail={`${Object.values(matches).filter((m) => m.score !== null && m.score >= 70).length} strong matches`} />
+              <Metric icon={GitBranch} onOpen={() => setTab("GitHub Intelligence")} label="Repositories" value={repos.length} detail="Evidence sources" />
+              <Metric icon={ClipboardList} onOpen={() => setTab("Applications")} label="Applications" value={applications.length} detail={`${applications.filter((a) => a.status === "Interview").length} interviews`} />
+              <Metric icon={Sparkles} onOpen={() => setTab("Resume Studio")} label="Resume versions" value={resumes.length} detail="Job-specific drafts" />
             </div>
             <div className="two-column">
               <div className="panel"><PanelTitle title="Priority opportunities" action="View all" onAction={() => setTab("Job Discovery")}/>
@@ -659,8 +680,9 @@ export default function Home() {
   );
 }
 
-function Metric({ label, value, detail }: { label: string; value: number; detail?: string }) {
-  return <div className="metric-card"><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</div>;
+function Metric({ icon: Icon, onOpen, label, value, detail }: { icon?: typeof GitBranch; onOpen?: () => void; label: string; value: number; detail?: string }) {
+  if (!onOpen || !Icon) return <div className="metric-card"><span>{label}</span><strong>{value}</strong></div>;
+  return <button className="metric-card" onClick={onOpen}><Icon size={18} aria-hidden="true"/><span>{label}</span><strong>{value}</strong>{detail && <small>{detail}</small>}</button>;
 }
 function PanelTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return <div className="panel-title"><h3>{title}</h3>{action && <button onClick={onAction}>{action}<ChevronRight size={14}/></button>}</div>;
