@@ -1,6 +1,7 @@
 "use client";
 
 import "./icon-motion.css";
+import { useGlassNavigation } from "./use-glass-navigation";
 import Image from "next/image";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -433,6 +434,7 @@ export default function Home() {
     ["Dashboard", LayoutDashboard, "Home"], ["Career Profile", CircleUserRound, "Profile"], ["GitHub Intelligence", GitBranch, "GitHub"],
     ["Job Discovery", BriefcaseBusiness, "Jobs"], ["Resume Studio", Sparkles, "Studio"], ["Applications", ClipboardList, "Tracker"],
   ] as const;
+  const navigation = useGlassNavigation((index) => setTab(nav[index][0]));
   if (authStatus === "loading") {
     return <main className="auth-page"><p className="auth-loading">Loading your private workspace...</p></main>;
   }
@@ -462,6 +464,7 @@ export default function Home() {
           <Image className="brand-symbol" src="/roleyukti-symbol.png" alt="" width={128} height={128} unoptimized />
         </div>
         <nav
+          {...navigation}
           aria-label="Main navigation"
           style={{
             "--tab-count": nav.length,
