@@ -1,8 +1,12 @@
 # RoleYukti
 
-**Career clarity, with strategy.**
+**Official website** · [roleyukti.vercel.app](https://roleyukti.vercel.app/)
 
-RoleYukti helps each person turn job descriptions, career experience, and GitHub project evidence into focused, reviewable, one-page resumes. Each account gets its own private workspace.
+**Made by [Sommayadeep Saha](https://github.com/sommayadeep)** · [Source code](https://github.com/sommayadeep/RoleYukti)
+
+## What is RoleYukti?
+
+[RoleYukti](https://roleyukti.vercel.app/) is a standalone resume builder and job application tracker created by Sommayadeep Saha. It compares a job description with your career profile and GitHub projects, highlights matching and missing skills, and creates a tailored one-page resume you can export as PDF or LaTeX. Each account has its own private workspace.
 
 > **Transparent by design:** the current app uses deterministic matching rules, not a generative AI model. Its match percentage is a heuristic—not a probability of getting an interview or offer.
 
@@ -17,15 +21,16 @@ RoleYukti helps each person turn job descriptions, career experience, and GitHub
 
 ## How matching works
 
-The matcher extracts skills from a predefined vocabulary and compares them with profile text and GitHub repository metadata. The overall score is a weighted heuristic:
+The matcher extracts skills from a predefined vocabulary and compares them with profile text and GitHub repository metadata. The score is a weighted average across the categories that can be assessed. The weights below are relative and are normalized for each job.
 
-| Category | Weight |
+| Category | Relative weight |
 | --- | ---: |
-| Technical skills | 30% |
-| Relevant projects | 25% |
-| Experience | 20% |
-| Education | 15% |
-| Preferences | 10% |
+| Technical skills | 30 |
+| Relevant projects | 25 |
+| Experience | 20 |
+| Education | 15 |
+
+Preferences are currently unscored.
 
 Project selection is a separate ranking step. It gives more weight to mandatory skills than preferred skills, and boosts direct domain matches such as electronic trading or forecasting. Results depend on the quality of the job description, profile, and repository metadata; review them before using a resume.
 

@@ -48,7 +48,7 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
           <div className="auth-story-copy">
             <p className="eyebrow">YOUR CAREER WORKSPACE</p>
             <h2>Your work, <em>tailored</em> to the role.</h2>
-            <p>Match your skills to a job, highlight relevant GitHub projects and build a one-page resume.</p>
+            <p>RoleYukti is a standalone resume builder and job tracker. Match your skills and GitHub projects to a job description, then export a one-page resume in PDF or LaTeX.</p>
           </div>
           <div className="auth-story-note">
             <span className="status-dot" />
@@ -70,7 +70,7 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
           <h1>{configured ? "Welcome to RoleYukti" : "Accounts are not configured"}</h1>
           <p className="auth-description">
             {configured
-              ? "Sign in with Google to build a tailored PDF resume and track your job applications."
+              ? "Sign in with Google to open your private workspace."
               : "The site administrator must configure Supabase before users can sign in."}
           </p>
           {!configured ? (
@@ -85,6 +85,10 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
               <p className="auth-google-note">First time here? Your private workspace is created automatically after you sign in.</p>
             </>
           )}
+          <footer className="auth-credit">
+            <a href="https://roleyukti.vercel.app/">roleyukti.vercel.app</a>
+            <span>Made by Sommayadeep Saha</span>
+          </footer>
         </section>
       </div>
     </main>

@@ -776,3 +776,14 @@ body { overflow-wrap: anywhere; }
   }
 }
 @keyframes fill-score { from { --score:0deg } }
+
+.auth-credit {
+  display:grid;
+  gap:3px;
+  margin-top:22px;
+  text-align:center;
+  font-size:12px;
+  color:var(--muted);
+}
+.auth-credit a { color:var(--ink); font-weight:600 }
+.auth-credit a:hover { text-decoration:underline }

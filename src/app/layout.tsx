@@ -13,8 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 const siteUrl = "https://roleyukti.vercel.app/";
+const creator = { "@type": "Person", name: "Sommayadeep Saha", url: "https://github.com/sommayadeep" };
 const title = "RoleYukti | Resume Builder and Job Match Tracker";
-const description = "Compare job descriptions with your skills and GitHub projects, build tailored one-page PDF resumes, and track applications in RoleYukti.";
+const description = "RoleYukti is a resume builder and job tracker by Sommayadeep Saha. Match your skills and GitHub projects to a job and create a one-page PDF or LaTeX resume.";
 const verification = process.env.GOOGLE_SITE_VERIFICATION?.trim() ||
   "9r3lsabW2R3u6aUISt6EyyI_C3rinfnyXILZJHxF5mw";
 
@@ -22,6 +23,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title,
   description,
+  authors: [{ name: creator.name, url: creator.url }],
+  creator: creator.name,
   applicationName: "RoleYukti",
   alternates: { canonical: siteUrl },
   verification: { google: verification },
@@ -51,6 +54,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             name: "RoleYukti",
             url: siteUrl,
             description,
+            creator,
+            about: {
+              "@type": "WebApplication",
+              name: "RoleYukti",
+              url: siteUrl,
+              creator,
+              applicationCategory: "BusinessApplication",
+              description,
+            },
           }) }}
         />
         {children}
