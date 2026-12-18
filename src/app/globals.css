@@ -540,7 +540,12 @@ body { overflow-wrap: anywhere; }
   width:72px; height:72px; border-radius:50%;
   background:linear-gradient(#ffdba3,#ff7827); box-shadow:0 0 70px #ff823a85;
 }
-.hero-card::before { right:33%; bottom:-42px; width:86px; height:86px }
+.hero-card {
+  --horizon:14px;
+  --sun-size:clamp(38px,4vw,58px);
+  padding-bottom:calc(var(--sun-size) + var(--horizon) + 16px);
+}
+.hero-card::before { width:var(--sun-size); height:var(--sun-size) }
 .hero-card .eyebrow, .auth-story-copy .eyebrow { color:#ffae73 }
 .hero-card h2 { font-size:clamp(30px,3.3vw,50px); line-height:1.12; letter-spacing:-.035em }
 .hero-card p:last-child, .auth-story-copy>p:last-child { color:#d8e5fa; font-size:15px }
@@ -565,9 +570,9 @@ body { overflow-wrap: anywhere; }
 .auth-page { min-height:100dvh; background:radial-gradient(ellipse at bottom right,#ffe8d7,transparent 46%),#eef3fc }
 .auth-shell { width:min(1060px,100%); border-radius:28px; box-shadow:0 32px 90px #1427461c }
 .auth-story { --horizon:112px; padding:clamp(32px,4vw,60px) clamp(32px,4vw,60px) 32px; border-radius:0 }
-.auth-story::before, .auth-story::after { left:50%; right:auto; translate:-50% 0 }
-.auth-story::before { bottom:var(--horizon) }
-.auth-story::after { bottom:calc(var(--horizon) - 460px) }
+:is(.auth-story, .hero-card)::before, :is(.auth-story, .hero-card)::after { left:50%; right:auto; translate:-50% 0 }
+:is(.auth-story, .hero-card)::before { bottom:var(--horizon) }
+:is(.auth-story, .hero-card)::after { bottom:calc(var(--horizon) - 460px) }
 .auth-story-copy { max-width:410px; padding:12px 0 110px }
 .auth-story-copy h2 { font-size:clamp(40px,4.7vw,66px); letter-spacing:-.045em; line-height:1.04; text-wrap:balance }
 .auth-story-copy em { color:#ffac71 }
@@ -584,7 +589,6 @@ body { overflow-wrap: anywhere; }
 @media(max-width:1050px) {
   .hero-card { flex-direction:column; align-items:stretch }
   .hero-actions { flex-direction:row; flex-wrap:wrap }
-  .hero-card::before { right:4%; bottom:-48px }
   .repo-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .form-layout { grid-template-columns:minmax(0,1fr) }
 }
@@ -617,10 +621,9 @@ body { overflow-wrap: anywhere; }
   .sidebar { height:auto; box-shadow:0 -6px 24px #1125440c }
   .sidebar nav button, .sidebar nav button:not(.nav-active) { font-size:10px; height:54px; padding-inline:0 }
   .repo-grid { grid-template-columns:minmax(0,1fr) }
-  .hero-card { min-height:0; padding:20px; gap:16px }
+  .hero-card { min-height:0; padding-inline:20px; padding-top:20px; gap:16px }
   .hero-card p:last-child { font-size:14px }
   .hero-actions button { flex:1 1 128px; padding:8px; font-size:12px }
-  .hero-card::before { display:none }
   .notice { bottom:calc(80px + env(safe-area-inset-bottom)); inset-inline:14px; width:auto }
   .topbar { gap:6px }
   .sign-out { min-height:40px; font-size:12px }

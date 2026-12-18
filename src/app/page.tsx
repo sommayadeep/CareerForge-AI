@@ -1,13 +1,14 @@
 "use client";
 
 import "./icon-motion.css";
+import { ActionIcon } from "./action-icon";
 import { useGlassNavigation } from "./use-glass-navigation";
 import { recognizedSkills } from "@/lib/match";
 import Image from "next/image";
 import { Fragment, useCallback, useDeferredValue, useMemo, useEffect, useRef, useState } from "react";
 import {
-  BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound, Download,
-  GitBranch, LayoutDashboard, ClipboardList, Plus, Sparkles, UploadCloud, X
+  BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound,
+  GitBranch, LayoutDashboard, ClipboardList, Plus, Sparkles, UploadCloud
 } from "lucide-react";
 import { AuthGate } from "@/app/auth-gate";
 import { createClient as createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/browser";
@@ -65,7 +66,7 @@ async function responseError(response: Response, fallback: string) {
 // Keep a short tap playing after the finger lifts, including on hybrid devices.
 function playTouchIcon(event: React.PointerEvent<HTMLElement>) {
   if (event.pointerType === "mouse" || !(event.target instanceof Element)) return;
-  const control = event.target.closest("button, .upload-button");
+  const control = event.target.closest("button, .upload-button, a.secondary");
   if (!control || control.hasAttribute("data-icon-tap")) return;
   control.setAttribute("data-icon-tap", "");
   window.setTimeout(() => control.removeAttribute("data-icon-tap"), 900);
@@ -350,8 +351,7 @@ export default function Home() {
     const res = await fetch("/api/resume/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resumeId, format }) });
     if (!res.ok) {
       const error = await res.json().catch(() => null);
-      setNotice(error?.error ?? `Export failed (${res.status})`);
-      return;
+      throw new Error(error?.error ?? `Export failed (${res.status})`);
     }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
@@ -386,11 +386,6 @@ export default function Home() {
     } finally {
       setPreviewingResumeId("");
     }
-  }
-
-  function downloadPreviewPdf() {
-    if (!preview) return;
-    void exportResume(preview.resumeId, "pdf");
   }
 
   async function saveApplication(jobId: string) {
@@ -500,7 +495,7 @@ export default function Home() {
             <div id="account-menu" popover="auto">
               <strong>{profile.name || "My account"}</strong>
               <span>{authEmail}</span>
-              <button className="secondary" onClick={signOut}>Sign out</button>
+              <button className="secondary" onClick={signOut}><ActionIcon name="logout"/>Sign out</button>
             </div>
           </div>
         </header>
@@ -554,7 +549,7 @@ export default function Home() {
                 <Field label="LinkedIn URL" value={profile.links.linkedin} onChange={(v) => setProfile({ ...profile, links: { ...profile.links, linkedin: v } })}/>
                 <Field label="Portfolio URL" value={profile.links.portfolio} onChange={(v) => setProfile({ ...profile, links: { ...profile.links, portfolio: v } })}/>
               </div>
-              <div className="form-actions"><button className="primary" onClick={saveProfile}>Save profile</button></div>
+              <div className="form-actions"><ActionButton className="primary" action={saveProfile} pending="Saving…" onError={setNotice}><ActionIcon name="save"/> Save profile</ActionButton></div>
             </div>
             <div className="panel upload-panel">
               <div className="upload-icon"><UploadCloud size={24}/></div><h3>Import master resume</h3><p>PDF or DOCX</p>
@@ -603,7 +598,7 @@ export default function Home() {
             <div className="panel"><PanelTitle title="Connect GitHub"/><div className="github-form">
               <Field label="Username" value={githubUser} onChange={setGithubUser}/>
               <Field label="Personal access token (optional)" value={githubToken} onChange={setGithubToken} secret/>
-              <button className="primary" onClick={scanGithub}><GitBranch size={17}/> Scan repositories</button>
+              <ActionButton className="primary" action={scanGithub} pending="Scanning…" onError={setNotice}><GitBranch size={17}/> Scan repositories</ActionButton>
             </div></div>
             <div className="repo-grid">{repos.map((repo) => <div className="repo-card" key={repo.id}>
               <div className="repo-card-head"><div className="repo-icon"><GitBranch size={17}/></div><a href={repo.url} target="_blank">{repo.name}</a></div>
@@ -667,7 +662,7 @@ export default function Home() {
           <div className="job-detail">
             {jobs.filter((job) => job.id === selectedJob).map((job) => {
               const match = matches[job.id];
-              return <Fragment key={job.id}><div className="panel"><p className="eyebrow">SELECTED OPPORTUNITY</p><h2>{job.title}</h2><h3>{job.company} · {job.location}</h3><div className="chip-row">{job.requirements.map((skill) => <span key={skill}>{skill}</span>)}</div><div className="form-actions"><button className="primary" onClick={generateResume}><Sparkles size={17}/> Generate tailored resume</button>{job.applyUrl && <a className="secondary" href={job.applyUrl} target="_blank">Open application</a>}<button className="secondary" onClick={() => saveApplication(job.id)}>Save application</button></div></div>
+              return <Fragment key={job.id}><div className="panel"><p className="eyebrow">SELECTED OPPORTUNITY</p><h2>{job.title}</h2><h3>{job.company} · {job.location}</h3><div className="chip-row">{job.requirements.map((skill) => <span key={skill}>{skill}</span>)}</div><div className="form-actions"><ActionButton className="primary" action={generateResume} pending="Generating…" onError={setNotice}><Sparkles size={17}/> Generate tailored resume</ActionButton>{job.applyUrl && <a className="secondary" href={job.applyUrl} target="_blank"><ActionIcon name="external"/>Open application</a>}<ActionButton className="secondary" action={() => saveApplication(job.id)} pending="Saving…" onError={setNotice}><ActionIcon name="bookmark"/> Save application</ActionButton></div></div>
               {match && <div className="match-layout">
                 <div className="score-card">
                   <div className="score-ring" style={{ "--score": `${(match.score ?? 0) * 3.6}deg` } as React.CSSProperties}>
@@ -698,9 +693,9 @@ export default function Home() {
         {tab === "Resume Studio" && (
           <div className="page-stack">
             <div className="panel"><PanelTitle title="Generate a job-specific resume"/>
-              <div className="resume-controls"><select value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}><option value="">Select an opportunity</option>{jobs.map((job) => <option value={job.id} key={job.id}>{job.title} — {job.company}</option>)}</select><button className="primary" onClick={generateResume} disabled={!selectedJob}><Sparkles size={17}/> Generate</button></div>
+              <div className="resume-controls"><select value={selectedJob} onChange={(e) => setSelectedJob(e.target.value)}><option value="">Select an opportunity</option>{jobs.map((job) => <option value={job.id} key={job.id}>{job.title} — {job.company}</option>)}</select><ActionButton className="primary" action={generateResume} pending="Generating…" onError={setNotice} disabled={!selectedJob}><Sparkles size={17}/> Generate</ActionButton></div>
             </div>
-            {resumes.map((resume) => <div className="resume-card panel" key={resume.id}><div><p className="eyebrow">LATEX RESUME VERSION</p><h2>{resume.content.title}</h2><p>{resume.content.summary}</p><div className="chip-row">{resume.content.skills.slice(0, 12).map((skill) => <span key={skill}>{skill}</span>)}</div><small className="missing-copy">{resume.content.projects.length ? `${resume.content.projects.length} job-relevant GitHub projects: ${resume.content.projects.map((project) => project.name).join(" · ")}` : "No job-relevant GitHub projects found in connected repositories."}</small>{resume.content.missingRequirements.length > 0 && <small className="missing-copy">{resume.content.missingRequirements.length} missing or unverified requirements</small>}</div><div className="export-actions"><button className="primary" onClick={() => previewResume(resume)} disabled={Boolean(previewingResumeId)}><Download size={16}/>{previewingResumeId === resume.id ? "Preparing..." : "Review & Download"}</button></div></div>)}
+            {resumes.map((resume) => <div className="resume-card panel" key={resume.id}><div><p className="eyebrow">LATEX RESUME VERSION</p><h2>{resume.content.title}</h2><p>{resume.content.summary}</p><div className="chip-row">{resume.content.skills.slice(0, 12).map((skill) => <span key={skill}>{skill}</span>)}</div><small className="missing-copy">{resume.content.projects.length ? `${resume.content.projects.length} job-relevant GitHub projects: ${resume.content.projects.map((project) => project.name).join(" · ")}` : "No job-relevant GitHub projects found in connected repositories."}</small>{resume.content.missingRequirements.length > 0 && <small className="missing-copy">{resume.content.missingRequirements.length} missing or unverified requirements</small>}</div><div className="export-actions"><button className="primary" onClick={() => previewResume(resume)} disabled={Boolean(previewingResumeId)}><ActionIcon name={previewingResumeId === resume.id ? "loading" : "preview"}/>{previewingResumeId === resume.id ? "Preparing..." : "Review & Download"}</button></div></div>)}
             {!resumes.length && <div className="panel"><EmptyState text="Generate your first job-specific resume." /></div>}
           </div>
         )}
@@ -718,16 +713,72 @@ export default function Home() {
         <section className="resume-preview-dialog" role="dialog" aria-modal="true" aria-labelledby="resume-preview-title">
           <header className="resume-preview-header">
             <div><p className="eyebrow">RESUME PREVIEW</p><h2 id="resume-preview-title">{preview.title}</h2><p>Review the one-page resume before downloading.</p></div>
-            <button className="resume-preview-close" aria-label="Close resume preview" onClick={() => setPreview(null)}><X size={20}/></button>
+            <button className="resume-preview-close" aria-label="Close resume preview" onClick={() => setPreview(null)}><ActionIcon name="close"/></button>
           </header>
           <div className="resume-preview-image-wrap"><Image className="resume-preview-image" src={preview.url} alt={`${preview.title} PDF preview`} width={1600} height={2262} unoptimized/></div>
-          <footer className="resume-preview-actions">
-            <button className="secondary" onClick={() => exportResume(preview.resumeId, "tex")}><Download size={16}/> Download LaTeX</button>
-            <button className="primary" onClick={downloadPreviewPdf}><Download size={16}/> Download PDF</button>
-          </footer>
+          <DownloadActions onExport={(format) => exportResume(preview.resumeId, format)} />
         </section>
       </div>}
     </main>
+  );
+}
+
+function ActionButton({ action, pending, disabled, className, children, onError }: {
+  action: () => Promise<void>;
+  pending: string;
+  disabled?: boolean;
+  className: string;
+  children: React.ReactNode;
+  onError: (message: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  async function run() {
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <button className={className} onClick={run} disabled={disabled || busy} aria-busy={busy}>
+      {busy ? <><ActionIcon name="loading"/>{pending}</> : children}
+    </button>
+  );
+}
+
+function DownloadActions({ onExport }: { onExport: (format: "pdf" | "tex") => Promise<void> }) {
+  const [pending, setPending] = useState<"pdf" | "tex" | null>(null);
+  const [message, setMessage] = useState("");
+
+  async function download(format: "pdf" | "tex") {
+    setPending(format);
+    setMessage("");
+    try {
+      await onExport(format);
+      setMessage("Download requested. Check your browser’s downloads.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Download failed. Please try again.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <div>
+      <p className="download-message" role="status">{message}</p>
+      <footer className="resume-preview-actions">
+        {(["tex", "pdf"] as const).map(format => (
+          <button key={format} className={format === "pdf" ? "primary" : "secondary"}
+            disabled={!!pending} aria-busy={pending === format} onClick={() => download(format)}>
+            <ActionIcon name="download"/>
+            {pending === format ? "Preparing" : "Download"} {format === "pdf" ? "PDF" : "LaTeX"}
+          </button>
+        ))}
+      </footer>
+    </div>
   );
 }
 
