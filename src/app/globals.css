@@ -444,9 +444,43 @@ body { overflow-wrap: anywhere; }
 .sidebar { height: 100dvh; overflow-y: auto; }
 .short-label { display:none }
 .sidebar nav button { color:var(--muted); height:46px; font-weight:500 }
-.sidebar nav button.nav-active, .primary { background:var(--ink); color:white }
-.nav-active svg { color:#ff984e }
-.sidebar nav button:hover:not(.nav-active), .job-row:hover { background:#f2f6fd }
+.primary { background:var(--ink); color:white }
+.sidebar nav {
+  position:relative;
+  isolation:isolate;
+  flex:none;
+  --tab-gap:4px;
+  --tab-size:calc((100% + var(--tab-gap)) / var(--tab-count) - var(--tab-gap));
+  --tab-offset:calc(var(--tab-index) * (100% + var(--tab-gap)));
+  gap:var(--tab-gap);
+}
+.nav-glass {
+  position:absolute;
+  inset:0 auto auto 0;
+  pointer-events:none;
+  width:100%;
+  height:var(--tab-size);
+  transform:translateY(var(--tab-offset));
+  border-radius:16px;
+  background:linear-gradient(150deg,#ffffffc9,#bedaff80 52%,#ffe7d88c),#e6f0ff9c;
+  backdrop-filter:blur(12px) saturate(155%);
+  border:1px solid #afc9eaad;
+  box-shadow:inset 0 1px 2px white,inset 0 -2px 4px #6896d327,0 4px 12px #17376a1a;
+}
+.sidebar nav button { position:relative; background:transparent }
+.sidebar nav button.nav-active { background:transparent; color:#102649 }
+.nav-active svg { color:#bd4706; stroke-width:2.4 }
+@media (max-width:600px) {
+  .sidebar nav { --tab-gap:2px; grid-template-columns:repeat(var(--tab-count),minmax(0,1fr)) }
+  .nav-glass { width:var(--tab-size); height:100%; transform:translateX(var(--tab-offset)) }
+  .sidebar { background:#ffffffdf; backdrop-filter:blur(18px) saturate(150%) }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nav-glass { transition:transform 440ms cubic-bezier(.22,.85,.28,1.055) }
+  .sidebar nav button svg { transition:color .24s, stroke-width .24s }
+}
+.sidebar nav button:hover:not(.nav-active) { background:#dce8fa55 }
+.job-row:hover { background:#f2f6fd }
 .eyebrow, .panel-title button, .auth-card>.eyebrow { color:#405d8a }
 .topbar h1, .auth-card h1, .panel-title h3, .metric-card strong { font-weight:650; letter-spacing:-.035em }
 .topbar h1 { font-size:clamp(23px,2.2vw,32px) }

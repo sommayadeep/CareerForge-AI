@@ -461,18 +461,27 @@ export default function Home() {
           />
           <Image className="brand-symbol" src="/roleyukti-symbol.png" alt="" width={128} height={128} unoptimized />
         </div>
-        <nav aria-label="Main navigation">{nav.map(([label, Icon, short]) => (
-          <button
-            key={label}
-            className={activeTab === label ? "nav-active" : ""}
-            onClick={() => setTab(label)}
-            aria-label={label}
-            aria-current={activeTab === label ? "page" : undefined}
-          >
-            <Icon size={18} aria-hidden="true" />
-            <span className="nav-label">{label}</span><span className="short-label">{short}</span>
-          </button>
-        ))}</nav>
+        <nav
+          aria-label="Main navigation"
+          style={{
+            "--tab-count": nav.length,
+            "--tab-index": nav.findIndex(([label]) => label === activeTab),
+          } as React.CSSProperties}
+        >
+          <span className="nav-glass" aria-hidden="true" />
+          {nav.map(([label, Icon, short]) => (
+            <button
+              key={label}
+              className={activeTab === label ? "nav-active" : ""}
+              onClick={() => setTab(label)}
+              aria-label={label}
+              aria-current={activeTab === label ? "page" : undefined}
+            >
+              <Icon size={18} aria-hidden="true" />
+              <span className="nav-label">{label}</span><span className="short-label">{short}</span>
+            </button>
+          ))}
+        </nav>
         <div className="local-status"><span className="status-dot"/><div><strong>Private workspace</strong><span>Account-scoped data</span></div></div>
       </aside>
 
