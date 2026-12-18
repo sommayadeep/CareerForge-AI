@@ -2,8 +2,9 @@
 
 import "./icon-motion.css";
 import { useGlassNavigation } from "./use-glass-navigation";
+import { recognizedSkills } from "@/lib/match";
 import Image from "next/image";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useDeferredValue, useMemo, useEffect, useRef, useState } from "react";
 import {
   BriefcaseBusiness, CheckCircle2, ChevronRight, CircleUserRound, Download,
   GitBranch, LayoutDashboard, ClipboardList, Plus, Sparkles, UploadCloud, X
@@ -490,11 +491,17 @@ export default function Home() {
 
       <section className="content" key={tab}>
         <header className="topbar">
-          <div><p className="eyebrow">ROLEYUKTI · CAREER STRATEGY</p><h1>{tab}</h1></div>
+          <div><p className="eyebrow">RoleYukti</p><h1>{tab === "Jobs" ? "Job match" : tab}</h1></div>
           <div className="account-actions">
             {notice && <button key={notice} className="notice" aria-live="polite" onClick={() => setNotice("")}><CheckCircle2 size={16}/>{notice}</button>}
-            <span className="account-email">{authEmail}</span>
-            <button className="secondary sign-out" onClick={signOut}>Sign out</button>
+            <button className="account-trigger" popoverTarget="account-menu" aria-label="Account and sign out">
+              {(profile.name.trim() || authEmail || "R").slice(0, 1).toUpperCase()}
+            </button>
+            <div id="account-menu" popover="auto">
+              <strong>{profile.name || "My account"}</strong>
+              <span>{authEmail}</span>
+              <button className="secondary" onClick={signOut}>Sign out</button>
+            </div>
           </div>
         </header>
 
@@ -608,19 +615,51 @@ export default function Home() {
         )}
 
         {tab === "Job Discovery" && (
-          <div className="form-layout">
-            <div className="panel profile-form"><PanelTitle title="Add job opportunity"/>
-              <div className="field-grid">
-                <Field label="Job title" value={jobForm.title} onChange={(v) => setJobForm({ ...jobForm, title: v })}/>
-                <Field label="Company" value={jobForm.company} onChange={(v) => setJobForm({ ...jobForm, company: v })}/>
-                <Field label="Location" value={jobForm.location} onChange={(v) => setJobForm({ ...jobForm, location: v })}/>
-                <Field label="Work type" value={jobForm.workType} onChange={(v) => setJobForm({ ...jobForm, workType: v })}/>
+          <div className="job-workspace">
+            <div className="panel job-composer">
+              <div className="composer-heading">
+                <span className="composer-mark"><Sparkles size={22}/></span>
+                <div><h2>Check your fit</h2><p>Compare a job with your profile and GitHub projects.</p></div>
               </div>
-              <label className="field wide">Job description<textarea className="large" value={jobForm.description} onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}/></label>
-              <label className="field wide">Application URL<input value={jobForm.applyUrl} onChange={(e) => setJobForm({ ...jobForm, applyUrl: e.target.value })}/><small className="field-hint">Analysis uses the description pasted above; this URL is saved for reference and isn’t fetched automatically.</small></label>
-              <div className="form-actions"><button className="primary" onClick={addJob} disabled={isAnalyzingJob}><Sparkles size={17}/> {isAnalyzingJob ? "Analysing…" : "Analyse and match"}</button></div>
+              <div className="field">
+                <div className="description-heading">
+                  <label htmlFor="job-description">Job description</label>
+                  {!jobForm.description && <button onClick={() => setJobForm({ ...jobForm, description: sampleDescription })}>Try example</button>}
+                  {jobForm.description === sampleDescription && <button onClick={() => setJobForm({ ...jobForm, description: "" })}>Clear example</button>}
+                </div>
+                <textarea id="job-description" placeholder="Paste the responsibilities and requirements here…" maxLength={100000}
+                  value={jobForm.description} onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}/>
+              </div>
+              <SkillPreview description={jobForm.description}/>
+              <details className="role-options">
+                <summary>
+                  <BriefcaseBusiness size={17}/>
+                  <span>{[jobForm.title, jobForm.company].filter(Boolean).join(" · ") || "Add role details"}</span>
+                  <small>Optional</small><ChevronRight size={17}/>
+                </summary>
+                <div>
+                  <div className="field-grid">
+                    <Field label="Job title" value={jobForm.title} onChange={(v) => setJobForm({ ...jobForm, title: v })}/>
+                    <Field label="Company" value={jobForm.company} onChange={(v) => setJobForm({ ...jobForm, company: v })}/>
+                    <Field label="Location" value={jobForm.location} onChange={(v) => setJobForm({ ...jobForm, location: v })}/>
+                    <Field label="Work type" value={jobForm.workType} onChange={(v) => setJobForm({ ...jobForm, workType: v })}/>
+                  </div>
+                  <label className="field">Application URL
+                    <input type="url" placeholder="https://" value={jobForm.applyUrl} onChange={(e) => setJobForm({ ...jobForm, applyUrl: e.target.value })}/>
+                    <small className="field-hint">Saved for reference. Only the pasted description is analysed.</small>
+                  </label>
+                </div>
+              </details>
+              <button className="primary analyse" onClick={addJob} disabled={isAnalyzingJob || !jobForm.description.trim()} aria-busy={isAnalyzingJob}>
+                <Sparkles size={18}/> {isAnalyzingJob ? "Analysing…" : "Analyse and match"}
+              </button>
             </div>
-            <div className="panel"><PanelTitle title="Opportunity matches"/>{jobs.slice(0, 8).map((job) => <JobRow key={job.id} job={job} match={matches[job.id]} onOpen={() => setSelectedJob(job.id)} />)}{!jobs.length && <EmptyState text="No opportunities yet."/>}</div>
+            <div className="panel saved-matches">
+              <div className="panel-title"><h3>Saved matches</h3><span>{jobs.length}</span></div>
+              {jobs.map((job) => <JobRow key={job.id} job={job} match={matches[job.id]}
+                onOpen={() => { setSelectedJob(job.id); setTab("Jobs"); }} />)}
+              {!jobs.length && <p>Your first match will appear here after analysis.</p>}
+            </div>
           </div>
         )}
 
@@ -689,6 +728,20 @@ export default function Home() {
         </section>
       </div>}
     </main>
+  );
+}
+
+const sampleDescription = "Build accessible web apps with React and TypeScript. Experience with REST APIs is required. Familiarity with SQL and Docker is a plus.";
+
+function SkillPreview({ description }: { description: string }) {
+  const text = useDeferredValue(description);
+  const skills = useMemo(() => text.trim() ? recognizedSkills(text) : [], [text]);
+  return (
+    <div className="skill-preview">
+      <p role="status">{!text.trim() ? "Recognized skills will appear here" :
+        skills.length ? `${skills.length} skill${skills.length === 1 ? "" : "s"} detected` : "No recognized skills yet"}</p>
+      {skills.map(skill => <span key={skill}>{skill}</span>)}
+    </div>
   );
 }
 

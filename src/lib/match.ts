@@ -52,8 +52,12 @@ function repositoryEvidence(repository: Repository) {
   ].filter(Boolean).join(" ");
 }
 
+export function recognizedSkills(text: string) {
+  return knownSkills.filter((skill) => matchesSkill(text, skill));
+}
+
 export function extractRequirements(text: string) {
-  const found = knownSkills.filter((skill) => matchesSkill(text, skill));
+  const found = recognizedSkills(text);
   const lines = text.split(/\n|;|\.(?![a-zA-Z0-9])/).map((line) => line.trim()).filter(Boolean);
   const mandatoryLines = lines.filter((line) =>
     /(required|must|mandatory|minimum|proficien|strong\b.*\bskills?|good knowledge|expertise in)/i.test(line)
