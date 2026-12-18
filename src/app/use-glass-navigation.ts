@@ -67,7 +67,10 @@ export function useGlassNavigation(onSelect: (index: number) => void) {
     nav.style.removeProperty("--drag-index");
     drag.buttons[drag.preview].removeAttribute("data-preview");
     if (event.type === "pointerup") {
-      drag.buttons[drag.preview].focus({ preventScroll: true });
+      // Touch browsers can show a keyboard focus ring after a scripted focus.
+      if (event.pointerType === "mouse") {
+        drag.buttons[drag.preview].focus({ preventScroll: true });
+      }
       onSelect(drag.preview);
     }
   }
