@@ -616,8 +616,7 @@ export default function Home() {
               <div className="field">
                 <div className="description-heading">
                   <label htmlFor="job-description">Job description</label>
-                  {!jobForm.description && <button onClick={() => setJobForm({ ...jobForm, description: sampleDescription })}>Try example</button>}
-                  {jobForm.description === sampleDescription && <button onClick={() => setJobForm({ ...jobForm, description: "" })}>Clear example</button>}
+                  {jobForm.description && <button onClick={() => setJobForm({ ...jobForm, description: "" })}>Clear text</button>}
                 </div>
                 <textarea id="job-description" placeholder="Paste the responsibilities and requirements here…" maxLength={100000}
                   value={jobForm.description} onChange={(e) => setJobForm({ ...jobForm, description: e.target.value })}/>
@@ -779,7 +778,6 @@ function DownloadActions({ onExport }: { onExport: (format: "pdf" | "tex") => Pr
   );
 }
 
-const sampleDescription = "Build accessible web apps with React and TypeScript. Experience with REST APIs is required. Familiarity with SQL and Docker is a plus.";
 
 function SkillPreview({ description }: { description: string }) {
   const text = useDeferredValue(description);

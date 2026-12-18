@@ -46,13 +46,8 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
       <div className="auth-shell">
         <aside className="auth-story">
           <div className="auth-story-copy">
-            <p className="eyebrow">YOUR CAREER WORKSPACE</p>
             <h2>Your work, <em>tailored</em> to the role.</h2>
-            <p>RoleYukti is a standalone resume builder and job tracker. Match your skills and GitHub projects to a job description, then export a one-page resume in PDF or LaTeX.</p>
-          </div>
-          <div className="auth-story-note">
-            <span className="status-dot" />
-            <div><strong>Private by account</strong><span>Your career data stays in your workspace.</span></div>
+            <p>Use your skills and GitHub projects to build a one-page resume for each job and track your applications.</p>
           </div>
         </aside>
         <section className="auth-card">
@@ -66,15 +61,10 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
               priority
             />
           </div>
-          <p className="eyebrow">{configured ? "SIGN IN" : "SETUP REQUIRED"}</p>
-          <h1>{configured ? "Welcome to RoleYukti" : "Accounts are not configured"}</h1>
-          <p className="auth-description">
-            {configured
-              ? "Sign in with Google to open your private workspace."
-              : "The site administrator must configure Supabase before users can sign in."}
-          </p>
+          <h1>Welcome to RoleYukti</h1>
+          <p className="auth-description">Sign in to open your private workspace.</p>
           {!configured ? (
-            <div className="auth-message auth-error">Sign-in is unavailable until the server’s Supabase URL and public key are configured.</div>
+            <div className="auth-message auth-error">Sign-in is unavailable. Please contact the site administrator.</div>
           ) : (
             <>
               {!checking && error && <p className="auth-message auth-error" role="alert">{error}</p>}
@@ -82,7 +72,6 @@ export function AuthGate({ configured, checking }: { configured: boolean; checki
                 <span className="google-g" aria-hidden="true">G</span>
                 {busy ? "Connecting to Google..." : "Continue with Google"}
               </button>
-              <p className="auth-google-note">First time here? Your private workspace is created automatically after you sign in.</p>
             </>
           )}
           <footer className="auth-credit">

@@ -569,11 +569,11 @@ body { overflow-wrap: anywhere; }
 .notice { position:fixed; z-index:40; bottom:24px; right:24px; box-shadow:0 8px 40px #14274626 }
 .auth-page { min-height:100dvh; background:radial-gradient(ellipse at bottom right,#ffe8d7,transparent 46%),#eef3fc }
 .auth-shell { width:min(1060px,100%); border-radius:28px; box-shadow:0 32px 90px #1427461c }
-.auth-story { --horizon:112px; padding:clamp(32px,4vw,60px) clamp(32px,4vw,60px) 32px; border-radius:0 }
+.auth-story { --horizon:52px; justify-content:center; padding:clamp(32px,4vw,60px) clamp(32px,4vw,60px) 32px; border-radius:0 }
 :is(.auth-story, .hero-card)::before, :is(.auth-story, .hero-card)::after { left:50%; right:auto; translate:-50% 0 }
 :is(.auth-story, .hero-card)::before { bottom:var(--horizon) }
 :is(.auth-story, .hero-card)::after { bottom:calc(var(--horizon) - 460px) }
-.auth-story-copy { max-width:410px; padding:12px 0 110px }
+.auth-story-copy { max-width:410px; padding:0 0 136px }
 .auth-story-copy h2 { font-size:clamp(40px,4.7vw,66px); letter-spacing:-.045em; line-height:1.04; text-wrap:balance }
 .auth-story-copy em { color:#ffac71 }
 .auth-story-note { align-self:center; text-align:center }
